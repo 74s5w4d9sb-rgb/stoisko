@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Stoisko - sprzedaż i raporty (wersja 1.5)
+Stoisko - sprzedaż i raporty (wersja 1.6)
 
 Program do zapisywania sprzedaży ze stoiska na targu i tworzenia raportów:
 dziennych, miesięcznych i rocznych - z porównaniami z wcześniejszymi okresami, wykresami, zapisem do PDF i drukowaniem.
@@ -42,7 +42,7 @@ except ImportError:  # pozwala testować część obliczeniową bez okienek
 
 
 APP_NAME = "Stoisko – sprzedaż i raporty"
-VERSION = "1.5"
+VERSION = "1.6"
 DB_NAME = "sprzedaz.db"
 KEEP_BACKUPS = 30
 
@@ -3056,6 +3056,7 @@ class App(object):
         kind = running_kind()
         target = running_path()
         win = tk.Toplevel(self.root)
+        win.withdraw()  # pokażemy je dopiero na środku ekranu
         win.title("Aktualizacja programu")
         win.transient(self.root)
         win.resizable(False, False)
@@ -3064,7 +3065,11 @@ class App(object):
             anchor="w")
         bar = ttk.Progressbar(win, length=int(340 * self.scale), mode="determinate", maximum=100)
         bar.pack(padx=16, pady=(0, 16))
+        self._center_on_screen(win)
+        win.deiconify()
+        win.lift()
         try:
+            win.focus_force()
             win.grab_set()
         except tk.TclError:
             pass
@@ -3091,9 +3096,26 @@ class App(object):
                 pass
             self._finish_update(m, path, err, target)
 
+        def work():
+            started = time.time()
+            path = download_update(m, kind, target, progress)
+            rest = 1.0 - (time.time() - started)
+            if rest > 0:
+                time.sleep(rest)  # okno widać co najmniej sekundę, żeby nie mignęło
+            return path
+
         self._update_busy = True
         tick()
-        self._run_async(lambda: download_update(m, kind, target, progress), done)
+        self._run_async(work, done)
+
+    def _center_on_screen(self, win):
+        """Ustawia okno na środku ekranu."""
+        win.update_idletasks()
+        w = max(win.winfo_reqwidth(), 1)
+        h = max(win.winfo_reqheight(), 1)
+        x = max(0, (win.winfo_screenwidth() - w) // 2)
+        y = max(0, (win.winfo_screenheight() - h) // 2)
+        win.geometry("+%d+%d" % (x, y))
 
     def _finish_update(self, m, path, err, target):
         self._update_busy = False

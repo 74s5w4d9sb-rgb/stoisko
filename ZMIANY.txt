@@ -1,3 +1,6 @@
+1.6 (06.12.2026)
+- Okno z paskiem pobierania nowej wersji pokazuje się na środku ekranu.
+
 1.5 (06.12.2026)
 - Raport można zapisać jako dokument Word (.docx) – przycisk „Zapisz Word” w zakładce Raporty. Dokument zawiera te same dane co PDF, a wykres można edytować w Wordzie.
 

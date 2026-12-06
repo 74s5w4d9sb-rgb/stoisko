@@ -1,5 +1,5 @@
 ﻿STOISKO – SPRZEDAŻ I RAPORTY
-Instrukcja obsługi (wersja 1.5)
+Instrukcja obsługi (wersja 1.6)
 ==============================================================
 
 Program zapisuje każdą sprzedaż ze stoiska i robi z nich raporty:
