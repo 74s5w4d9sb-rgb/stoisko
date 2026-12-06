@@ -1,11 +1,12 @@
 ﻿STOISKO – SPRZEDAŻ I RAPORTY
-Instrukcja obsługi (wersja 1.4)
+Instrukcja obsługi (wersja 1.5)
 ==============================================================
 
 Program zapisuje każdą sprzedaż ze stoiska i robi z nich raporty:
 dzienny, miesięczny i roczny. Raporty pokazują utarg, porównanie
 z wcześniejszymi okresami i wykres. Każdy
-raport można zapisać do PDF, wydrukować albo przenieść do Excela.
+raport można zapisać do PDF lub Worda, wydrukować albo przenieść
+do Excela.
 
 
 1. INSTALACJA (jednorazowo)
@@ -67,6 +68,8 @@ Jeśli to nie działa, uruchom "Uruchom.bat".
   * wykres i tabele: produkty, lista sprzedaży, dzień po dniu,
     miesiąc po miesiącu.
 - "Zapisz PDF" – zapisuje raport do pliku (domyślnie w Dane\Raporty).
+- "Zapisz Word" – zapisuje raport jako dokument Word (.docx), który
+  można dalej edytować (także wykres).
 - "Drukuj" – wysyła raport do domyślnej drukarki.
 - "Do Excela (CSV)" – zapisuje sprzedaż z wybranego okresu do pliku,
   który otworzysz w Excelu.

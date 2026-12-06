@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Stoisko - sprzedaż i raporty (wersja 1.4)
+Stoisko - sprzedaż i raporty (wersja 1.5)
 
 Program do zapisywania sprzedaży ze stoiska na targu i tworzenia raportów:
 dziennych, miesięcznych i rocznych - z porównaniami z wcześniejszymi okresami, wykresami, zapisem do PDF i drukowaniem.
@@ -17,6 +17,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 import ssl
 import subprocess
@@ -27,6 +28,7 @@ import time
 import traceback
 import urllib.request
 import uuid
+import zipfile
 import zlib
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
@@ -40,7 +42,7 @@ except ImportError:  # pozwala testować część obliczeniową bez okienek
 
 
 APP_NAME = "Stoisko – sprzedaż i raporty"
-VERSION = "1.4"
+VERSION = "1.5"
 DB_NAME = "sprzedaz.db"
 KEEP_BACKUPS = 30
 
@@ -1300,6 +1302,375 @@ def render_report_pdf(rep, stall, path):
 
 
 # --------------------------------------------------------------------------
+# Raport w formacie Word (.docx) - bez dodatkowych bibliotek
+# --------------------------------------------------------------------------
+
+DOCX_PAGE_W, DOCX_PAGE_H, DOCX_MARGIN = 11906, 16838, 1134   # A4, marginesy 2 cm (twipy)
+DOCX_TEXT_W = DOCX_PAGE_W - 2 * DOCX_MARGIN
+_EMU_PER_TWIP = 635
+_XML_BAD = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_DOCX_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"')
+_XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+
+
+def _x(s):
+    s = _XML_BAD.sub("", "" if s is None else str(s))
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def _hx(color):
+    return color.lstrip("#").upper()
+
+
+def _w_run(text, size=None, bold=False, color=None):
+    props = ""
+    if bold:
+        props += "<w:b/><w:bCs/>"
+    if color:
+        props += '<w:color w:val="%s"/>' % _hx(color)
+    if size:
+        props += '<w:sz w:val="%d"/><w:szCs w:val="%d"/>' % (round(size * 2), round(size * 2))
+    rpr = "<w:rPr>%s</w:rPr>" % props if props else ""
+    return '<w:r>%s<w:t xml:space="preserve">%s</w:t></w:r>' % (rpr, _x(text))
+
+
+def _w_para(runs, align=None, before=0, after=0, keep_next=False, border_color=None, tabs=None):
+    ppr = ""
+    if keep_next:
+        ppr += "<w:keepNext/>"
+    if border_color:
+        ppr += ('<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="%s"/></w:pBdr>'
+                % _hx(border_color))
+    if tabs:
+        ppr += "<w:tabs>%s</w:tabs>" % "".join('<w:tab w:val="%s" w:pos="%d"/>' % t for t in tabs)
+    ppr += '<w:spacing w:before="%d" w:after="%d"/>' % (before, after)
+    if align:
+        ppr += '<w:jc w:val="%s"/>' % align
+    return "<w:p><w:pPr>%s</w:pPr>%s</w:p>" % (ppr, "".join(runs))
+
+
+def _w_cell(paras, width, shade=None, top_border=None):
+    tcpr = '<w:tcW w:w="%d" w:type="dxa"/>' % width
+    if top_border:
+        tcpr += ('<w:tcBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="%s"/>'
+                 '</w:tcBorders>' % _hx(top_border))
+    if shade:
+        tcpr += '<w:shd w:val="clear" w:color="auto" w:fill="%s"/>' % _hx(shade)
+    tcpr += '<w:vAlign w:val="center"/>'
+    return "<w:tc><w:tcPr>%s</w:tcPr>%s</w:tc>" % (tcpr, "".join(paras))
+
+
+def _w_row(cells, header=False):
+    return "<w:tr><w:trPr><w:cantSplit/>%s</w:trPr>%s</w:tr>" % (
+        "<w:tblHeader/>" if header else "", "".join(cells))
+
+
+def _w_table(widths, rows, bottom_line=True):
+    borders = ('<w:tblBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="%s"/>'
+               '</w:tblBorders>' % _hx(COL_AXIS)) if bottom_line else ""
+    tblpr = ('<w:tblPr><w:tblW w:w="%d" w:type="dxa"/>%s<w:tblLayout w:type="fixed"/>'
+             '<w:tblCellMar><w:left w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/>'
+             '</w:tblCellMar></w:tblPr>' % (sum(widths), borders))
+    grid = "".join('<w:gridCol w:w="%d"/>' % w for w in widths)
+    return "<w:tbl>%s<w:tblGrid>%s</w:tblGrid>%s</w:tbl>" % (tblpr, grid, "".join(rows))
+
+
+def _w_heading(text):
+    return _w_para([_w_run(text, 12, True, COL_TEXT)], before=280, after=100, keep_next=True)
+
+
+_W_ALIGN = {"w": "left", "e": "right", "center": "center"}
+
+
+def _docx_table(tb):
+    cols = tb["columns"]
+    total_w = float(sum(c[1] for c in cols))
+    widths = [int(DOCX_TEXT_W * c[1] / total_w) for c in cols]
+    widths[-1] = DOCX_TEXT_W - sum(widths[:-1])
+    aligns = [_W_ALIGN[c[2]] for c in cols]
+
+    def cells(values, size, bold, color, shade=None, top=None):
+        return [_w_cell([_w_para([_w_run(v, size, bold, color)], align=al, before=30, after=30)],
+                        w, shade, top)
+                for v, w, al in zip(values, widths, aligns)]
+
+    rows = [_w_row(cells([c[0] for c in cols], 8.5, True, COL_TEXT2, COL_HEAD), header=True)]
+    if not tb["rows"]:
+        rows.append(_w_row(cells(["Brak danych"] + [""] * (len(cols) - 1), 9, False, COL_MUTED)))
+    for i, values in enumerate(tb["rows"]):
+        rows.append(_w_row(cells(values, 9, False, COL_TEXT, COL_ZEBRA if i % 2 else None)))
+    if tb.get("total"):
+        rows.append(_w_row(cells(tb["total"], 9, True, COL_TEXT, None, COL_AXIS)))
+    return _w_heading(tb["title"]) + _w_table(widths, rows)
+
+
+def _docx_chart_xml(spec):
+    """Wykres Worda (można go potem zmieniać w Wordzie) z danymi zapisanymi w pliku."""
+    if spec["kind"] == "hbar":
+        labels = list(reversed(spec["labels"]))   # największy na górze
+        series = [("Wartość", list(reversed(spec["values"])), COL_MAIN)]
+        bar_dir, cat_pos, val_pos = "bar", "l", "b"
+    else:
+        labels = list(spec["labels"])
+        series = spec["series"]
+        bar_dir, cat_pos, val_pos = "col", "b", "l"
+    cat = '<c:cat><c:strLit><c:ptCount val="%d"/>%s</c:strLit></c:cat>' % (
+        len(labels), "".join('<c:pt idx="%d"><c:v>%s</c:v></c:pt>' % (i, _x(l))
+                             for i, l in enumerate(labels)))
+    labels_xml = ""
+    if spec["kind"] == "hbar":
+        labels_xml = ('<c:dLbls><c:numFmt formatCode="#,##0.00 &quot;zł&quot;" sourceLinked="0"/>'
+                      '<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>'
+                      '<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/>'
+                      '<c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/>'
+                      '<c:showBubbleSize val="0"/></c:dLbls>')
+    sers = ""
+    for i, (name, vals, color) in enumerate(series):
+        pts = "".join('<c:pt idx="%d"><c:v>%.2f</c:v></c:pt>' % (j, v / 100.0)
+                      for j, v in enumerate(vals))
+        sers += ('<c:ser><c:idx val="%d"/><c:order val="%d"/><c:tx><c:v>%s</c:v></c:tx>'
+                 '<c:spPr><a:solidFill><a:srgbClr val="%s"/></a:solidFill></c:spPr>'
+                 '<c:invertIfNegative val="0"/>%s%s<c:val><c:numLit><c:formatCode>#,##0.00'
+                 '</c:formatCode><c:ptCount val="%d"/>%s</c:numLit></c:val></c:ser>') % (
+            i, i, _x(name), _hx(color), labels_xml, cat, len(vals), pts)
+    legend = ('<c:legend><c:legendPos val="t"/><c:overlay val="0"/></c:legend>'
+              if len(series) > 1 else "")
+    text_props = ('<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900">'
+                  '<a:solidFill><a:srgbClr val="%s"/></a:solidFill></a:defRPr></a:pPr>'
+                  '<a:endParaRPr lang="pl-PL"/></a:p></c:txPr>' % _hx(COL_TEXT2))
+    no_line = "<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>"
+    grid = ("" if spec["kind"] == "hbar" else
+            '<c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="%s"/>'
+            '</a:solidFill></a:ln></c:spPr></c:majorGridlines>' % _hx(COL_GRID))
+    return (_XML_HEAD +
+            '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<c:roundedCorners val="0"/><c:chart><c:autoTitleDeleted val="1"/><c:plotArea>'
+            '<c:layout/><c:barChart><c:barDir val="%s"/><c:grouping val="clustered"/>'
+            '<c:varyColors val="0"/>%s<c:gapWidth val="60"/><c:overlap val="-5"/>'
+            '<c:axId val="50010"/><c:axId val="50020"/></c:barChart>'
+            '<c:catAx><c:axId val="50010"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
+            '<c:delete val="0"/><c:axPos val="%s"/><c:numFmt formatCode="General" sourceLinked="0"/>'
+            '<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'
+            '<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="%s"/></a:solidFill></a:ln></c:spPr>'
+            '<c:crossAx val="50020"/><c:crosses val="autoZero"/><c:auto val="1"/>'
+            '<c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'
+            '<c:valAx><c:axId val="50020"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
+            '<c:delete val="%d"/><c:axPos val="%s"/>%s'
+            '<c:numFmt formatCode="#,##0" sourceLinked="0"/><c:majorTickMark val="none"/>'
+            '<c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>%s<c:crossAx val="50010"/>'
+            '<c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea>'
+            '%s<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>'
+            '<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>%s</c:chartSpace>') % (
+        bar_dir, sers, cat_pos, _hx(COL_AXIS), 1 if spec["kind"] == "hbar" else 0, val_pos,
+        grid, no_line, legend, text_props)
+
+
+def _chart_has_data(spec):
+    if not spec:
+        return False
+    if spec["kind"] == "hbar":
+        return any(v > 0 for v in spec["values"])
+    return any(v > 0 for s in spec["series"] for v in s[1])
+
+
+def render_report_docx(rep, stall, path):
+    """Zapisuje raport jako dokument Word (.docx)."""
+    now = dt.datetime.now()
+    body = []
+    body.append(_w_para([_w_run(stall, 18, True, COL_TEXT)]))
+    body.append(_w_para([_w_run("%s · %s" % (rep.kind_title, cap(rep.period_label)), 12, False,
+                                COL_TEXT2)], after=240, border_color=COL_AXIS))
+    body.append(_w_para([_w_run("Utarg", 9, False, COL_TEXT2)]))
+    body.append(_w_para([_w_run(fmt_money(rep.total), 22, True, COL_TEXT)], after=160))
+
+    # najważniejsze liczby: po dwie w wierszu
+    half = DOCX_TEXT_W // 2
+    stat_rows = []
+    for i in range(0, len(rep.stats), 2):
+        cells = []
+        for label, value in rep.stats[i:i + 2]:
+            cells.append(_w_cell([_w_para([_w_run(label, 8, False, COL_MUTED)], before=40),
+                                  _w_para([_w_run(value, 10.5, True, COL_TEXT)], after=40)], half))
+        if len(cells) == 1:
+            cells.append(_w_cell([_w_para([])], DOCX_TEXT_W - half))
+        stat_rows.append(_w_row(cells))
+    if stat_rows:
+        body.append(_w_table([half, DOCX_TEXT_W - half], stat_rows, bottom_line=False))
+
+    # porównania
+    if rep.comparisons:
+        body.append(_w_heading("Porównanie"))
+        widths = [int(DOCX_TEXT_W * 0.5), int(DOCX_TEXT_W * 0.22)]
+        widths.append(DOCX_TEXT_W - sum(widths))
+        rows = [_w_row([_w_cell([_w_para([_w_run(h, 8.5, True, COL_TEXT2)], align=al,
+                                         before=30, after=30)], w, COL_HEAD)
+                        for h, w, al in zip(("Okres", "Wtedy", "Zmiana"), widths,
+                                            ("left", "right", "right"))], header=True)]
+        for label, prev, cur in rep.comparisons:
+            if prev > 0:
+                direction, pct_s, diff_s = change_parts(prev, cur)
+                icon, color = {"up": ("▲ ", COL_GOOD), "down": ("▼ ", COL_BAD),
+                               "same": ("■ ", COL_MUTED)}[direction]
+                change = [_w_run(icon, 9, True, color),
+                          _w_run("%s (%s)" % (pct_s, diff_s), 9, True, COL_TEXT)]
+                then = fmt_money(prev)
+            else:
+                change = [_w_run("brak sprzedaży w tamtym okresie", 9, False, COL_MUTED)]
+                then = "–"
+            rows.append(_w_row([
+                _w_cell([_w_para([_w_run(label, 9, False, COL_TEXT)], before=30, after=30)],
+                        widths[0]),
+                _w_cell([_w_para([_w_run(then, 9, False, COL_TEXT2)], align="right", before=30,
+                                 after=30)], widths[1]),
+                _w_cell([_w_para(change, align="right", before=30, after=30)], widths[2])]))
+        body.append(_w_table(widths, rows))
+        if rep.partial_note:
+            body.append(_w_para([_w_run(rep.partial_note, 8, False, COL_MUTED)], before=60))
+
+    # wykres
+    chart_xml = None
+    if rep.chart:
+        body.append(_w_heading(rep.chart["title"]))
+        if _chart_has_data(rep.chart):
+            chart_xml = _docx_chart_xml(rep.chart)
+            if rep.chart["kind"] == "hbar":
+                height_cm = 1.6 + 0.75 * max(1, len(rep.chart["values"]))
+            else:
+                height_cm = 7.5
+            cx = DOCX_TEXT_W * _EMU_PER_TWIP
+            cy = int(height_cm * 360000)
+            body.append(
+                '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing>'
+                '<wp:inline distT="0" distB="0" distL="0" distR="0">'
+                '<wp:extent cx="%d" cy="%d"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+                '<wp:docPr id="1" name="Wykres 1"/><wp:cNvGraphicFramePr/>'
+                '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+                '<c:chart r:id="rIdChart1"/></a:graphicData></a:graphic></wp:inline>'
+                '</w:drawing></w:r></w:p>' % (cx, cy))
+        else:
+            body.append(_w_para([_w_run("Brak sprzedaży w tym okresie.", 10, False, COL_MUTED)]))
+
+    for tb in rep.tables:
+        body.append(_docx_table(tb))
+
+    sect = ('<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter1"/>'
+            '<w:pgSz w:w="%d" w:h="%d"/><w:pgMar w:top="%d" w:right="%d" w:bottom="%d" '
+            'w:left="%d" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>') % (
+        DOCX_PAGE_W, DOCX_PAGE_H, DOCX_MARGIN, DOCX_MARGIN, DOCX_MARGIN, DOCX_MARGIN)
+    document = (_XML_HEAD + "<w:document %s><w:body>%s%s</w:body></w:document>" %
+                (_DOCX_NS, "".join(body), sect))
+
+    footer_text = "%s · %s · wygenerowano %s" % (stall, rep.kind_title,
+                                                  now.strftime("%d.%m.%Y, %H:%M"))
+    small = '<w:rPr><w:color w:val="%s"/><w:sz w:val="15"/><w:szCs w:val="15"/></w:rPr>' % \
+        _hx(COL_MUTED)
+    footer = (_XML_HEAD + '<w:ftr %s>' % _DOCX_NS +
+              '<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="%s"/>'
+              '</w:pBdr><w:tabs><w:tab w:val="right" w:pos="%d"/></w:tabs></w:pPr>' % (
+                  _hx(COL_GRID), DOCX_TEXT_W) +
+              '<w:r>%s<w:t xml:space="preserve">%s</w:t></w:r>' % (small, _x(footer_text)) +
+              '<w:r>%s<w:tab/><w:t xml:space="preserve">Strona </w:t></w:r>' % small +
+              '<w:fldSimple w:instr=" PAGE "><w:r>%s<w:t>1</w:t></w:r></w:fldSimple>' % small +
+              '<w:r>%s<w:t xml:space="preserve"> z </w:t></w:r>' % small +
+              '<w:fldSimple w:instr=" NUMPAGES "><w:r>%s<w:t>1</w:t></w:r></w:fldSimple>' % small +
+              "</w:p></w:ftr>")
+
+    styles = (_XML_HEAD +
+              '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+              '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" '
+              'w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/>'
+              '<w:lang w:val="pl-PL" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>'
+              '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/>'
+              '</w:pPr></w:pPrDefault></w:docDefaults>'
+              '<w:style w:type="paragraph" w:default="1" w:styleId="Normalny">'
+              '<w:name w:val="Normal"/><w:qFormat/></w:style>'
+              '<w:style w:type="table" w:default="1" w:styleId="Standardowy">'
+              '<w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/>'
+              '<w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar>'
+              '<w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/>'
+              '<w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/>'
+              '</w:tblCellMar></w:tblPr></w:style></w:styles>')
+    settings = (_XML_HEAD +
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/>'
+                '<w:compat><w:compatSetting w:name="compatibilityMode" '
+                'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>'
+                '</w:settings>')
+    rels_doc = [
+        ("rIdStyles", "styles", "styles.xml"),
+        ("rIdSettings", "settings", "settings.xml"),
+        ("rIdFooter1", "footer", "footer1.xml"),
+    ]
+    if chart_xml:
+        rels_doc.append(("rIdChart1", "chart", "charts/chart1.xml"))
+    doc_rels = (_XML_HEAD +
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+                "".join('<Relationship Id="%s" Type="http://schemas.openxmlformats.org/'
+                        'officeDocument/2006/relationships/%s" Target="%s"/>' % r
+                        for r in rels_doc) +
+                "</Relationships>")
+    root_rels = (_XML_HEAD +
+                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/'
+                 '2006/relationships/officeDocument" Target="word/document.xml"/>'
+                 '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/'
+                 'relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+                 '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/'
+                 '2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+                 "</Relationships>")
+    ct = "application/vnd.openxmlformats-officedocument."
+    overrides = [("/word/document.xml", ct + "wordprocessingml.document.main+xml"),
+                 ("/word/styles.xml", ct + "wordprocessingml.styles+xml"),
+                 ("/word/settings.xml", ct + "wordprocessingml.settings+xml"),
+                 ("/word/footer1.xml", ct + "wordprocessingml.footer+xml"),
+                 ("/docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml"),
+                 ("/docProps/app.xml", ct + "extended-properties+xml")]
+    if chart_xml:
+        overrides.append(("/word/charts/chart1.xml", ct + "drawingml.chart+xml"))
+    content_types = (_XML_HEAD +
+                     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-'
+                     'package.relationships+xml"/><Default Extension="xml" '
+                     'ContentType="application/xml"/>' +
+                     "".join('<Override PartName="%s" ContentType="%s"/>' % o for o in overrides) +
+                     "</Types>")
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    core = (_XML_HEAD +
+            '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/'
+            'metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:dcterms="http://purl.org/dc/terms/" '
+            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+            '<dc:title>%s</dc:title><dc:creator>%s</dc:creator>'
+            '<dcterms:created xsi:type="dcterms:W3CDTF">%s</dcterms:created>'
+            '<dcterms:modified xsi:type="dcterms:W3CDTF">%s</dcterms:modified>'
+            '</cp:coreProperties>') % (_x("%s – %s" % (rep.kind_title, rep.period_label)),
+                                       _x(stall), stamp, stamp)
+    app = (_XML_HEAD +
+           '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/'
+           'extended-properties"><Application>Stoisko %s</Application></Properties>' % VERSION)
+
+    parts = [("[Content_Types].xml", content_types), ("_rels/.rels", root_rels),
+             ("docProps/core.xml", core), ("docProps/app.xml", app),
+             ("word/document.xml", document), ("word/_rels/document.xml.rels", doc_rels),
+             ("word/styles.xml", styles), ("word/settings.xml", settings),
+             ("word/footer1.xml", footer)]
+    if chart_xml:
+        parts.append(("word/charts/chart1.xml", chart_xml))
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in parts:
+            z.writestr(name, data.encode("utf-8"))
+    os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------
 # Pomocnicze: folder danych, kopie, otwieranie plików, dziennik błędów
 # --------------------------------------------------------------------------
 
@@ -2153,6 +2524,7 @@ class App(object):
         e.bind("<KP_Enter>", self._on_rep_date)
         e.bind("<FocusOut>", self._on_rep_date)
         ttk.Button(bar, text="Zapisz PDF", command=self.save_pdf).pack(side="right")
+        ttk.Button(bar, text="Zapisz Word", command=self.save_docx).pack(side="right", padx=(0, 6))
         ttk.Button(bar, text="Drukuj", command=self.print_report).pack(side="right", padx=6)
         ttk.Button(bar, text="Do Excela (CSV)", command=self.export_csv).pack(side="right")
 
@@ -2321,6 +2693,29 @@ class App(object):
             return
         self.set_status("Zapisano raport: %s" % path)
         if messagebox.askyesno(APP_NAME, "Raport zapisany.\n\nOtworzyć go teraz?"):
+            try:
+                open_file(path)
+            except OSError as e:
+                messagebox.showerror(APP_NAME, "Nie udało się otworzyć pliku:\n%s" % (e,))
+
+    def save_docx(self):
+        self.refresh_report()
+        rep = self.report
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Zapisz raport jako dokument Word",
+            initialdir=self._reports_dir(), initialfile=report_filename(rep, "docx"),
+            defaultextension=".docx", filetypes=[("Dokument Word", "*.docx")])
+        if not path:
+            return
+        try:
+            render_report_docx(rep, self.stall_name(), path)
+        except (IOError, OSError) as e:
+            messagebox.showerror(APP_NAME, "Nie udało się zapisać pliku:\n%s\n\nJeśli ten plik "
+                                 "jest otwarty w Wordzie, zamknij go i spróbuj ponownie." % (e,))
+            return
+        self.set_status("Zapisano raport: %s" % path)
+        if messagebox.askyesno(APP_NAME, "Raport zapisany jako dokument Word.\n\nOtworzyć go "
+                               "teraz?"):
             try:
                 open_file(path)
             except OSError as e:
