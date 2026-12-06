@@ -1,0 +1,16 @@
+1.4 (06.12.2026)
+- Program sam sprawdza, czy jest nowa wersja, i instaluje ją po kliknięciu „Tak”. Zapisane dane zostają bez zmian.
+- Ustawienia: nowa sekcja „Aktualizacje programu” z przyciskiem „Sprawdź aktualizacje”.
+- Ustawienia ułożone w dwóch kolumnach, żeby mieściły się na mniejszych ekranach.
+
+1.3 (06.12.2026)
+- „Szybki wybór produktu” można przewijać (suwak, kółko myszy) – na mniejszym ekranie widać wszystkie produkty.
+
+1.2 (15.11.2026)
+- Usunięto formy płatności – zostaje tylko kwota i ogólny utarg.
+
+1.1 (15.11.2026)
+- Import sprzedaży z aplikacji Stoisko na telefon.
+
+1.0 (14.11.2026)
+- Pierwsza wersja.

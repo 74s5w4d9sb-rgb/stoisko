@@ -1,0 +1,154 @@
+﻿STOISKO – SPRZEDAŻ I RAPORTY
+Instrukcja obsługi (wersja 1.4)
+==============================================================
+
+Program zapisuje każdą sprzedaż ze stoiska i robi z nich raporty:
+dzienny, miesięczny i roczny. Raporty pokazują utarg, porównanie
+z wcześniejszymi okresami i wykres. Każdy
+raport można zapisać do PDF, wydrukować albo przenieść do Excela.
+
+
+1. INSTALACJA (jednorazowo)
+--------------------------------------------------------------
+1) Zainstaluj Pythona ze strony https://www.python.org/downloads/windows/
+   - Windows 10 / 11: najnowszy Python 3.
+   - Windows 7: Python 3.8.10 – nowsze wersje nie działają na Windows 7.
+   W pierwszym oknie instalatora zaznacz "Add Python to PATH",
+   a potem kliknij "Install Now" (domyślne opcje są dobre).
+
+2) Skopiuj cały folder "Stoisko" w wygodne miejsce, np. na Pulpit
+   albo do Dokumentów. Nie wrzucaj go do "Program Files".
+
+3) Skrót na pulpicie: kliknij prawym przyciskiem plik "stoisko.pyw"
+   -> Wyślij do -> Pulpit (utwórz skrót).
+
+Aktualizacja ze starszej wersji: wystarczy podmienić plik "stoisko.pyw"
+na nowy. Folder "Dane" zostaje bez zmian – nic nie ginie.
+
+
+2. URUCHAMIANIE
+--------------------------------------------------------------
+Kliknij dwukrotnie "stoisko.pyw" (albo skrót na pulpicie).
+Jeśli to nie działa, uruchom "Uruchom.bat".
+
+
+3. SPRZEDAŻ – codzienna praca
+--------------------------------------------------------------
+- Kliknij przycisk produktu w "Szybkim wyborze" albo wpisz nazwę
+  w polu "Produkt" – cena wpisze się sama.
+- Gdy produktów jest dużo, przyciski "Szybkiego wyboru" przewija
+  się kółkiem myszy (kursor nad przyciskami) albo suwakiem z prawej.
+- Wpisz ilość (np. 2 albo 1,5) i naciśnij Enter – sprzedaż jest zapisana.
+- Wartość liczy się sama (ilość x cena). Można ją zmienić ręcznie,
+  np. przy rabacie albo zaokrągleniu.
+- Nowy produkt? Wystarczy wpisać jego nazwę i cenę – sam dopisze się
+  do listy produktów.
+- Pomyłka? Kliknij sprzedaż na liście po prawej i wybierz
+  "Popraw zaznaczoną" albo "Usuń zaznaczoną".
+- Zapomniana sprzedaż z innego dnia: zmień datę strzałkami ◄ ►
+  albo wpisz ją (np. 12.11.2026) i dodaj sprzedaż normalnie.
+- Na dole widać utarg dnia i liczbę sprzedaży.
+
+
+4. RAPORTY
+--------------------------------------------------------------
+- Wybierz rodzaj: Dzienny / Miesięczny / Roczny.
+- Strzałki ◄ ► przechodzą do poprzedniego/następnego okresu,
+  "Bieżący" wraca do dzisiaj. Można też wpisać datę.
+- Raport pokazuje:
+  * utarg, liczbę sprzedaży, średnią wartość sprzedaży,
+  * w miesięcznym i rocznym: dni handlowe, średni utarg na dzień,
+    najlepszy dzień (i najlepszy miesiąc),
+  * porównanie: dzienny – z poprzednim dniem handlowym i z tym samym
+    dniem tydzień wcześniej; miesięczny – z poprzednim miesiącem
+    i z tym samym miesiącem rok wcześniej; roczny – z poprzednim rokiem.
+    Gdy okres jeszcze trwa, program porównuje tę samą liczbę dni
+    (np. 1–14 listopada z 1–14 października),
+  * wykres i tabele: produkty, lista sprzedaży, dzień po dniu,
+    miesiąc po miesiącu.
+- "Zapisz PDF" – zapisuje raport do pliku (domyślnie w Dane\Raporty).
+- "Drukuj" – wysyła raport do domyślnej drukarki.
+- "Do Excela (CSV)" – zapisuje sprzedaż z wybranego okresu do pliku,
+  który otworzysz w Excelu.
+
+
+5. PRODUKTY
+--------------------------------------------------------------
+Lista produktów z ceną i jednostką (szt., kg, pęczek itp.).
+- Kliknij produkt, zmień dane i "Zapisz produkt".
+- Odznacz "Pokazuj przy sprzedaży", żeby ukryć produkt sezonowy.
+- Zmiana nazwy może poprawić też nazwę w historii sprzedaży
+  (program o to zapyta).
+- Usunięcie produktu nie kasuje jego sprzedaży z raportów.
+
+
+6. USTAWIENIA, DANE I KOPIE ZAPASOWE
+--------------------------------------------------------------
+- Wpisz nazwę stoiska – drukuje się na raportach.
+- Wszystkie dane są w folderze "Dane" obok programu
+  (plik sprzedaz.db).
+- Przy każdym uruchomieniu program sam robi kopię danych
+  w folderze "Dane\Kopie" i trzyma kopie z ostatnich 30 dni.
+- Co jakiś czas skopiuj cały folder "Dane" na pendrive.
+- "Przywróć dane z kopii…" – wczytuje dane z wybranej kopii
+  (obecne dane najpierw same zapiszą się w "Kopie").
+- Przeniesienie na nowy komputer: skopiuj cały folder "Stoisko"
+  razem z folderem "Dane".
+
+
+7. TELEFON – APLIKACJA STOISKO NA ANDROIDA
+--------------------------------------------------------------
+Sprzedaż wpisaną w telefonie można przenieść do tego programu:
+1) W telefonie: menu -> "Przenieś na komputer / kopie / ustawienia"
+   -> "PRZENIEŚ NA KOMPUTER". Wyślij sobie plik e-mailem, zapisz na
+   Dysku Google albo skopiuj kablem.
+   Plik nazywa się "stoisko_do_komputera_<data>.json".
+2) Na komputerze: zakładka Ustawienia -> "Importuj sprzedaż
+   z telefonu…" i wskaż ten plik.
+- Każda sprzedaż zostanie dodana tylko raz – ten sam plik można
+  wczytać wiele razy, nic się nie zdubluje.
+- Sprzedaż poprawiona albo usunięta w telefonie zostanie też
+  poprawiona albo usunięta tutaj.
+- Sprzedaż wpisana na komputerze zostaje bez zmian.
+- Przed każdym importem program sam zapisuje kopię danych
+  w folderze "Dane\Kopie".
+- Kopię zapasową z telefonu (plik .db) można też wczytać przez
+  "Przywróć dane z kopii…" – wtedy dane z komputera zostaną
+  zastąpione danymi z telefonu.
+
+
+8. AKTUALIZACJE PROGRAMU
+--------------------------------------------------------------
+Program sam sprawdza przy uruchomieniu, czy jest nowa wersja
+(potrzebny internet). Jeśli jest – pokaże, co nowego, i zapyta,
+czy ją zainstalować. Po kliknięciu "Tak" pobierze nową wersję,
+sprawdzi, czy pobrała się w całości, i uruchomi się ponownie.
+- Zapisane dane (folder "Dane") zostają bez zmian.
+- Przed aktualizacją program sam robi kopię danych, a poprzednią
+  wersję programu odkłada do folderu "Dane\Kopie".
+- Bez internetu program działa normalnie, tylko nie sprawdza
+  aktualizacji.
+- Ustawienia -> "Sprawdź aktualizacje" sprawdza od razu; tam też
+  można wyłączyć sprawdzanie przy uruchomieniu.
+
+
+9. PLIK .EXE (opcjonalnie)
+--------------------------------------------------------------
+Żeby uruchamiać program na komputerze bez Pythona, można zrobić
+z niego jeden plik Stoisko.exe:
+- na komputerze z Pythonem i internetem uruchom "Zbuduj_EXE.bat",
+- gotowy plik pojawi się w folderze "dist".
+- Skopiuj Stoisko.exe do osobnego folderu – dane zapiszą się
+  w folderze "Dane" obok niego.
+Uwaga: plik .exe zrobiony na Windows 10/11 nie uruchomi się na
+Windows 7. Dla Windows 7 trzeba go zbudować na Windows 7
+(z Pythonem 3.8).
+
+
+10. GDY COŚ NIE DZIAŁA
+--------------------------------------------------------------
+Program zapisuje opis błędów w pliku "Dane\bledy.log".
+Ten plik warto przesłać osobie, która pomaga przy programie.
+
+Program służy do ewidencji i raportów sprzedaży. Nie zastępuje
+kasy fiskalnej ani księgowości.

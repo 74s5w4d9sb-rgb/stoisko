@@ -1,0 +1,7 @@
+Dane/
+build/
+dist/
+*.spec
+__pycache__/
+wersja.json
+notatki.txt
