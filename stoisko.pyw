@@ -59,10 +59,12 @@ WEEKDAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"
             "niedziela"]
 WEEKDAYS_SHORT = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"]
 
-# Kolory: zielona markiza, białe kartki, żółty pasek z ceną
-COL_BAND = "#0f4a36"        # ciemna zieleń: pas z szyldem i tablica z utargiem
+# Kolory: markiza, białe kartki, żółty pasek z ceną. Tu jest zestaw zielony, a pozostałe są
+# w PALETTES. Wybrany w Ustawieniach zestaw wstawia do tych stałych funkcja use_palette.
+COL_BAND = "#0f4a36"        # pas z szyldem i tablica z utargiem
 COL_BAND_HI = "#1d6049"
-COL_STRIPE = "#1f7d5a"      # zielone pasy falbany
+COL_ON_BAND = "#cfe4d9"     # drobny napis na tablicy
+COL_STRIPE = "#1f7d5a"      # kolorowe pasy falbany
 COL_MAIN = "#17694c"        # przyciski, zaznaczenia, słupki wykresu
 COL_PAGE = "#e9efea"        # tło okna
 COL_SHEET = "#ffffff"       # białe kartki
@@ -85,6 +87,43 @@ COL_GOOD = "#1b8a3f"
 COL_BAD = "#c23b22"
 COL_ZEBRA = "#f5f9f6"
 COL_HEAD = "#ebf2ed"
+COL_HOVER = "#f0f6f2"       # przycisk pod kursorem
+COL_PRESS = "#ddeae2"       # wciśnięty przycisk
+COL_SHADOW = "#c3cfc7"      # dolna krawędź cenówki
+
+# Odcienie w każdym zestawie mają tę samą jasność, więc wszystko jest równie czytelne. Żółte
+# cenówki oraz kolory wzrostu i spadku są wspólne.
+PALETTES = {
+    "granatowy": {
+        "COL_BAND": "#133149", "COL_BAND_HI": "#22435f", "COL_ON_BAND": "#d0e0ef",
+        "COL_STRIPE": "#26557b", "COL_MAIN": "#1d4667", "COL_PAGE": "#e8eef3",
+        "COL_LINE": "#d3dbe3", "COL_FIELD": "#98a8b6", "COL_SELECT": "#d4e4f4",
+        "COL_TEXT": "#1c2732", "COL_TEXT2": "#4e5c68", "COL_MUTED": "#5c6975",
+        "COL_GRID": "#dfe6ec", "COL_AXIS": "#b4c0cc", "COL_SURFACE": "#fbfdff",
+        "COL_PREV": "#a8b8c6", "COL_ZEBRA": "#f5f8fc", "COL_HEAD": "#ebf1f6",
+        "COL_HOVER": "#f0f5fa", "COL_PRESS": "#dde8f2", "COL_SHADOW": "#c3cdd6",
+    },
+    "buraczkowy": {
+        "COL_BAND": "#431826", "COL_BAND_HI": "#582737", "COL_ON_BAND": "#ecd8dd",
+        "COL_STRIPE": "#722d44", "COL_MAIN": "#5f2337", "COL_PAGE": "#f2ebed",
+        "COL_LINE": "#e1d7da", "COL_FIELD": "#b3a0a5", "COL_SELECT": "#f0dce1",
+        "COL_TEXT": "#2f2226", "COL_TEXT2": "#655559", "COL_MUTED": "#726267",
+        "COL_GRID": "#eae2e4", "COL_AXIS": "#c9babe", "COL_SURFACE": "#fefcfc",
+        "COL_PREV": "#c3b0b5", "COL_ZEBRA": "#fbf6f8", "COL_HEAD": "#f5eef0",
+        "COL_HOVER": "#f9f2f4", "COL_PRESS": "#efe2e6", "COL_SHADOW": "#d4c8cb",
+    },
+}
+PALETTES["zielony"] = dict((name, globals()[name]) for name in PALETTES["granatowy"])
+COLOR_CHOICES = (("zielony", "Zielony"), ("granatowy", "Granatowy"), ("buraczkowy", "Buraczkowy"))
+
+
+def use_palette(name):
+    """Przełącza kolory okna, wykresów i raportów. Zwraca nazwę użytego zestawu."""
+    if name not in PALETTES:
+        name = COLOR_CHOICES[0][0]
+    globals().update(PALETTES[name])
+    return name
+
 
 ONE_DAY = dt.timedelta(days=1)
 
@@ -908,9 +947,9 @@ class CanvasPainter(object):
     def text_width(self, s, size, bold=False):
         return self._font(size, bold).measure(s)
 
-    def text(self, x, y, s, size, color=COL_TEXT, anchor="w", bold=False):
+    def text(self, x, y, s, size, color=None, anchor="w", bold=False):
         self.c.create_text(x, y, text=s, anchor=anchor, font=self._font(size, bold),
-                           fill=color)
+                           fill=color or COL_TEXT)
 
     def rect(self, x, y, w, h, fill):
         self.c.create_rectangle(x, y, x + w, y + h, fill=fill, outline="", width=0)
@@ -1037,7 +1076,8 @@ class PdfDoc(object):
         t = _W_BOLD if bold else _W_REG
         return sum(t.get(ch, 556) for ch in str(s)) * size / 1000.0
 
-    def text(self, x, y, s, size=10, color=COL_TEXT, anchor="w", bold=False):
+    def text(self, x, y, s, size=10, color=None, anchor="w", bold=False):
+        color = color or COL_TEXT
         s = "" if s is None else str(s)
         if not s:
             return
@@ -1154,7 +1194,7 @@ class PdfPainter(object):
     def text_width(self, s, size, bold=False):
         return self.doc.text_width(s, size, bold)
 
-    def text(self, x, y, s, size, color=COL_TEXT, anchor="w", bold=False):
+    def text(self, x, y, s, size, color=None, anchor="w", bold=False):
         self.doc.text(x, y, s, size, color, anchor, bold)
 
     def rect(self, x, y, w, h, fill):
@@ -2115,9 +2155,11 @@ class Picture(object):
                 chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 6, 0, 0, 0)) +
                 chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
+    def data(self):
+        return base64.b64encode(self.png()).decode("ascii")
+
     def photo(self, master):
-        return tk.PhotoImage(master=master, format="png",
-                             data=base64.b64encode(self.png()).decode("ascii"))
+        return tk.PhotoImage(master=master, format="png", data=self.data())
 
 
 def _move(contours, k, dx, dy, flip=False):
@@ -2354,42 +2396,44 @@ _SIGN_KERN = (
 _ICON_NAMES = (
     "sale", "chart", "tag", "gear", "edit", "trash", "left", "right", "down", "calendar", "pdf",
     "word", "excel", "print", "plus", "check", "folder", "copy", "restore", "phone", "refresh",
-    "store", "x", "download", "data", "tri_up", "tri_down",)
+    "store", "x", "download", "data", "palette", "tri_up", "tri_down",)
 _ICON_SHAPES = (
-    "c-pO3Yit}>6+ZVlvpeIR_ha8{?|Qw-uI*i?iS5RZZR*g(X=AG|L}QUitq^^nSO`==YP&y>+DcVp9x8~W@v7<%N`-7n1("
-    "iVERiRMPNNH1nDqgmVfYJsfAQhxajk)7lJL^)FKWHTT+&lN4x%WHY`OaB2wMrWlnuz&^>2Z%42J>JUanCe-=5y1`eCBy"
-    "Xeckk<6kKL%vZF5};%SB#@u;Ck{7ef&#4|LHcu~zHzTQN#Yw9ki;74?Wdi$QHkE2M+aJ^WPKg=M>ydJ}eB=`S}U@L0qi"
-    "cP+U-~zgY0@J3tdI4QVVk$7BCbs#@bnit3UwjzJ@8Gx58w{>#kc$-Lnag~M!zIc*!|>P|0*@Oe^I-|CblIo2?aN5(nA|"
-    "r_pEo%8%rwNcHyy~AP>VJYK$|`U@*3K}!Jt9JpoLoKgm{6D123JUkD$1bW&glij{k{y&P+T;9wR9;!!s;lT)?kmGtSd2"
-    "Z6u?Ql7Hb3!~;LUKgDnbU%|P*k-rPf71vP%)Ez}}m@rhwRRY*uRdwa+E93<{Y?pJ{idB`y<T1ONt5kATTbNSSs$_Fzds"
-    "rToMy=s&xttxgMx_$8ah|0$&(qQ@&+~fP_cB_66?jJXeLcg4sbxGrt)DnU-awjiavB~WmZIHIo6B3s;wS4Tr!8jTxxx)"
-    "2icW0w;OFXEOfse0<=bUjR~PH>AhlKf(8zqj#x`4=UaZ^PM)UbYHC3Y)Jg_*e_sE8Pn{?Z)$G(d0o-#~HWj^}KK%(s4J"
-    "L$0=i1T}=%FaL>?w8_{Vi<Q%l0iCn&!lO{itNFcOYw?x-;~c|kYM*sR@_noz9c7P)im#!qC<T5U)X2kh5(i)&3DN~VkB"
-    "4&o<kx4zHjFEa|m(*|BK{ZVkS57k4K-SPtemMl&8^a_&h#?&LDZ_`qSt%nmrs0qVwy#9nb`ZSzb$fURuku7J@ua>z=P="
-    "SOKcrBnp|M12pN@Cq)9~!u-j?GS#~{rT>-erHV@02vkZ{s0xnC>-aKVBLJu9I)T)3K(Yqjk$)Rq`Iq_y@;~l9E<MH0a@"
-    "B>9OyDRj+`<u!7}SVrZD9*aK|rWr#gq6f#-+E|Q?!NKI9#tdAc%JsKe_pYqi|1KtcmK>B*9ncTTF`zr$mbcU+7+U76;F"
-    "hJHEtkyv!Cs3p1;eCi*gl4^PcOHoQy@8f+U;b`{YL%Cd&%iF_-p&=Vp2A;L`z-NQP-i8TsvT!wWD%S8NvCW(zT`I2x~g"
-    "#azFbkprHKy?SCYaK{MFuK<bZIB!*8HHpjZw_z`K>x^Hbtv(InM#=j^HU|FDT+qK+PV%pQI+C1i7t&em3*P>*5qmUue~"
-    "F3#Vr)viu=hC<|&S&cueeWpnyrPqB`|w$d56c!aQqwzL8@M0w&d?>u4PX(Si9LXVL_7J7x>52*A6^!`~r)La?v^v0?+Q"
-    "(oPW8QHY~Bid1n5dABUrq?%LC=gUq_a>aXbo`=M7Hiap`Cg9r5KW9APMnq5gy|FwWl=_`)-YQEqxh7OAUv!3~0`H5Z{4"
-    "I9Ik)`wm)a05Pafwg;sH>|c*GVj5D+%PPrLU3mXi)BVvjwXnjmRT*C08iAL-LSRbaHun^I%pvo9}mWgKr{(X-dQ)9`&M"
-    "*u9!@?Qll>Qi63z_wf;JO28Y}bDYJ?L{SGfG@)7iI?!X)|BH9{SLt4Zj8~7?ImvFF-ze(Oh3k$~}T5Pa34*@;-;ZTOmf"
-    "mKxBB+<+=eh(SQkbBgDYX`=yphU`=O?=s(xOM-nlDNNaivh8<(s=1wTNe|OZc$J2_TMsb3pcPK8A{K>ugGFPl8(fP4+-"
-    "jnEhqtkCzdiS?WMa+$L#T?6c#`y{7fttjnNoaDWVeAu+Vf82S-&z1XS0J)#VZ?X||<%auVfx(s8f;GJEv@N3Ms_0vtOQ"
-    "o&POg!n*)YhPl2$whHCqF6if3JszrR8;3Di1X%1;WZF?rIJvlGwQ!)yaWAXM=jp+wP|o@?0l7(<RQ!jB#7v=yveVnra`"
-    "kh%m=sqNmF#&2I^}9^`ozaqU0h$18Z^99aKF`^%DaNaWN3#W4_LK=cZMH}$&NIWm-v=w2IT4%%@@&&=#S(NWQS-@ye6#"
-    "@Pw|KlsOc@;JB8uyxnT0w=qfMUG(_wi1DohdRQvqPn8w9k$G=2>fWC0MD(iSjoUZzB0=+zLYpLW>_y(5W7Y*N^DSY}Ae"
-    "wzZnW*sknM5olCACAW<w1l?o4YJ)ZwOJ5@Wg>!LwgqR72Y`of#j)YIn5TtR+Q#rSdIa6PsjLY@4**?8$2&y23g6e!{VV"
-    "8*dwp?oWX~9+ca(}|CwZG_N7ptA2M+ElPoxj@9DsUkDz$HSWh^tH*WrM2AUU;b-`=6g%(Q+TT&L_$jt)3V9IRN74l#S8"
-    "dZ6zU_96KYJ7moCPL)UY7AI5J$8Lbb%8}&3{>j?tc=@{QLF<SlSKF*ARH3UQXfs~WGrphE3tZ$(fn_w`)6+Z;Ew<G~$U"
-    "h|SqkynYB2dzG(Or^GBM_iAOcnhx@_Qy6D}*R894xI8mEIvZNJ8Fi=Ua%;jgZX__SfR$#yCST&PVk<slh^b9iOPp^v*g"
-    "*B@9R9S$C#5QO)JxNH;<6SVKReds3tNI2SJ1xUnZ*?$2g#+<|Iqn+jW+*@^v;TyCN|Q=D~=%Hk8!tTWR)Q40l06fPk(>"
-    "e#9{J?a_%B@$U{^-AX{^vZ&NnekT;ia}kz#vSS_!nZrgFKT_q^|x?ezdI=JkzZw(&<hj_4YVPCbS#k*qU`1j-!rqKp^F"
-    "E{%Yv5p9lF^v6i4Wr)(rG~Yl%=?*7rR9E?yQ5Kuc87D%))p)5XkgyUM$59TN2wL=uW?nG%o7aTJeOMvvF=i0d!$E3CV-"
-    "`Tzyb71WLQ6%@{Pr}h;TJRhL$)DHI1>XOu^+nU*8@DUB2P>|P9(7T-PnjCwUT&qV-QEv4}6D^}|z;8MVui_n<at_~gQ}"
-    "`~_eR*PuKaS>lk6Cw0cgn}?xxT%{f!*<{G$MZ8$RmkrY4^V3eBXk7mwcDBV9odL>o4s}49hjxz)~$fJg}?koWoMaO660"
-    "7?x;Pj9;S!Mv@&W9I{BoPl+w_fv%4MStg#jReLPF+>X<#`7E*Rf&U~B$Ic+Bk$suRVsw>smGwgr4hrVuaICFu2hZ$VZ#"
-    "b8Pg>U6$QNkuA-%3&XiOq}@*e}V*^Z$wtGf+AAbD`P|LF_|Eu$<-J({{x?mFDw")
+    "c-pO3Yiu0V6~6DeyEEQ-KlVNLuGbr{AG;3mBk^P7IFL9Yb_t{^v6@JrsywP#RV!#Ez&|PlBt%?V(MLkOLi{L2m0gMoQY"
+    "*ZorJxci5Y!6wWs9nmLaL;dXe%V*-tnxRHATsvYNXvWckVrN?{~iQoij>miOdmDgVfUvm$_8esS6e$a}C|29y5&07oLa"
+    "2(+n?4fI|(H+u8!euBy8cm*`r=%Pb=hadp+jZd5g}r_~^L49#H#co9t}ZvWHdF&IhdjvGs|lN2PW+oIc%<gQ;}WJYyOw"
+    "(t)jxBxG~z_f^_T!5FM7z)g&fh_h4*>Mqqubzbbee@oDi-H^G@I?an#AP<mz$HRmU3cjU1TNDJ>VbK<*kqsDv@b)oVKU"
+    "D!JT}LGM-5#Zd))!Q1eeJi1fWhH0(=Foq2Oi?i<@P*43CQk@EBmlbL3$d*R%8=Xv6V85%Z12qxeyrGBPYf6Z!@8CNknI"
+    "P1AZZ`Uw6P`dD1xXXxh$TtQcm|2O=1fw}D1N`Sg8%Qh8;VmopGyQ3%$FTaLgM7>tY&vuz*X^;<EWxuP-FI&Qt%4S#AFI"
+    "l~OKpHT6v!znD*Bp?FppJ4ht-7w7ra6|=(w>`9^EA&gn&)X5CQLQsdTH(W8T=Mh<r8Dz0c^_ZO_iyf2~BpQdSc9^CYs9"
+    "M)F*4$f)9SFs>UQkI>L`|OH*d6;6Y+3+P=Q&yoD?}J2qRjm<6YE`zne`Oz^<$nAXB|ew%dLtw+BB?;6z&NueJ6dPkz<+"
+    "%w|R77%CmjF#+<IJi%WOR}!tHG;cI_uV6g&Sma`uNC86_PwJXi-82accjZHCcynX!4<=}dzAFB&Ufh-<GKKrC5;d8MXV"
+    ">N51xY}0G?;~>^TU0f&WGP0XCBB_{XEqk|)S%5z5o>4RjuzfoC9}*mD}5hLih)o9Of^s|Pdzy)>t$T{o@f=rRO3meyQP"
+    "&Con3Z;~ivjs`%DY`jt=kRRqx7Az30iBsBN@eU#@xDJ6rhyu!jqkI)zCMy_#Q)Cr`)IvbAIkYAJ)|&D!^(*LI>p3buMb"
+    "9$D0U?=yEia>G6j8BG^r%`FwxARU2o=nD5}ie;_zr!FETcLK=gT$_#5;?gT))D*a7|sziE6~a!CS~XRE-L!Sd9d4Xr6Z"
+    "#1=o{X-oy@Grn5i|Gpms%+5!Tf9GU{z@Gw4@qnn7*tB9@<n$=xb<Xe7`91r0S5w0Q7d|L(J_zD5w7ze8aEMV~iYB)AnW"
+    "AnmY83bsFsq1cg0Vr>Qbfp2Q2uAa~o;B>#qMlEtaz+PJ0nk2mRTUIj-bkg4yz#jrR%KbmVs2Ff8dl`Ox3MPm*<HDO$*J"
+    "%$@IPz&c$bsUJ6+Ca`=~41w(L@|dJYCma%9D>K7(IC;1pt6!}WBZ&S78>ExHO<VGtcKy=70TU~a=)hKmC5X7aH2@t+}>"
+    "nE|oF99$xeAgsa=N3j*D%g*PV60b-VyOhh7?26=w=VCt(iS4WlQ-DptwOf8kS-_2mmh@U<Io2(;+u591k}A9+R4Z4od!"
+    "#&Ti>15`cE+J8w*=H=suFRqN4%(`DF)MUEMmzC=qSZ+;`6YZw>#Oq*(LSyKC8>m7n~m6BNc2vXRU9{EM;@;w%`3W)Tt^"
+    "*Z0r&@YHPAVg)1fM5D$A1M^&nCqGwRZ4UsZSDA4clpdufE*32C+h4qNK0#~3K(eWC(O3HZ@%wuok58=$rQ4lT6(K-tOJ"
+    "@Ls<hRgv=u)0p7i3Ri_)S=E>l#ZPpLuODSxoTmLd&9Txx>XYA*DP^^EwwmQ+-YfIK+;U&O75=1!-tuUbV-+6W`2!lbCG"
+    "l;hCPrV9<T%@fZ&NK_ewj+Hp4brJSl|)&<QUS^P@2mV+w&pLMjrPj^n^qWDx<yabi_o#6{IIHJ2x0t|c9JtFO>U{(s~;"
+    "31`63qtWT#v3ax&fD>V^ui=eCIlB$Cv#b^mRke=77|a4N+o;H-p`PHx?1r_B0#%N?S(TqBduu{Ds|y(L8m<xX4;~UD`5"
+    "MfQZA#14*J)x<98FZR=PA$#Q~a^x*RHy#Ixo$U@Jzw^mbNPIA`*k49fmw$)gsy&ek2AP(u`kb8=@JIt64N(f-k{8;XmR"
+    "nqB;DAw1i#R#X_LQHgxY40(VUXgTH}Sd08hRV&^EZuqH><FTa9FT&%UdOXSD!D@PQrp?R^p^1m@?WpPVQB@cmbA^wqQ`"
+    "2Iq`=TD*c2w*p?qS;UBl;+4M<8cbk!wq{4Z#GPI8pL1$iy#<v!I@(L;NerTZE#GCll&5?Bk(kQ7~Zn3tO;EU09}B`8br"
+    "DZ-{bJUMR>s3QyA&nJ_yoVN=2=ayfwI`Ya0OLd;3en>G76vP>qeI`a8P@Gs9XHjLYN6(QW-ZdPXv1+HSC0-jy8au;n-~"
+    "V?jE^tl{!_+l|&fzK`zHCt62KeLD&xsXeiqz<&8aa&P-cWnieZJG<9BAn|gYmW3)bbp&<F@><68GFqOAoXOLS>bY8)<-"
+    "juC=py(}@JBEpYz+&PG);7uxX}m%sPz(AdldhH3db_WGUyGama#%^7aYVP?>6%-#ONT%X1m)f@gaSPLNLSzwC$<xd~+Q"
+    "iu1vH}+J__r4)IB6qA*<ceQ=<eptrBUpOWpV0d0s07j#J99xt_Lvj?}Jy1Yq+4b5!C{($cfmnRC7&LJ*dAx+v7t;3a2k"
+    "VN4UQlktmiQU7Np;w{ETC-I;Pe3ad{L2iz24M_T`3+7_TLFBxk^G|8H(Y-QwY59ld^>-gUV<+Yke`EV;-h089~WiU*FD"
+    "$BiiR#8Y%dGc#P8uPrY_q;-_%;5=NnUm;?lO~$q&$iXaJT)6)n?Fvyd)iI;}Emwl$EbE<&7;9n+9loX252V(Kk!!y~G`"
+    "%&ySp&gx?rTvuQ--dA8a+ML=~U~qj5n^QYjN6Pb3oos66G6kQ~&<O>30|vdz`KH0aXYo!gYKU^HMQU&XHUob1A@Dldk}"
+    "2oV%{Pb7Lfz-X^XxG=)q2#tL%M?>wWiv36goQNWvNem-SECdx!BoXm~NY~?&Nn$Gv;(_e|vFTqL){|8j>pU-i~c$`y7%"
+    "oW-6EJb_T35Wk1=E$K(OC+s-A;q?87&zSZo&HwPEdkI*EkDuY&!lTTSGp1GC-p0<+tWRE>)R^{^K8G1eUpsm@Pa_Ay`0"
+    "`700at}*~`DYUQi@W=`S34%%Y3T@?v~KjrJ9qZ?jdt$ydw7>%fS<KGcy|czi%@huMb~e&x_JdvB8T0nj{O6>4{DENHD;"
+    "3+An4{DRyt!Ar5@_E7&f=zNP3{X)Z02>kI~(1k2R7R=&Y2t4W_H+xJ1AN8?^@gzG7!zX3!et6R<!F{z>#bbnVjPKLhW-"
+    "&J6aS>wGl&@1j?)GX-TXu<uiyiPX}m+yWb42~kOb3X1Zu=Z6N${FXg|gRg`Lmyrx3Qutkgbfv|hB54h##E|h{BOFy>")
 
 # Pełne teksty obu licencji (Ustawienia -> Pokaż licencje)
 _LICENSES = (
@@ -2436,6 +2480,7 @@ class Skin(object):
         self.scale = scale
         self.dense = dense        # mały ekran: ciaśniejszy układ
         self.images = {}          # Tk usuwa obrazki, do których nie ma odwołania
+        self._elements = set()    # utworzone elementy ttk (można je utworzyć tylko raz)
         self._shapes = None
         self._sign_drawn = None
         self._fonts()
@@ -2443,6 +2488,25 @@ class Skin(object):
 
     def px(self, v):
         return int(round(v * self.scale))
+
+    def recolor(self):
+        """Po zmianie zestawu kolorów przerysowuje obrazki i style. Obrazki zostają te same,
+        zmienia się ich treść, więc przyciski i napisy nie muszą być budowane od nowa."""
+        for key in list(self.images):
+            if key[0] == "icon":
+                self._draw_icon(key)
+        self._draw_valance()
+        self.forget_tags()
+        self._sign_drawn = None
+        self._styles()
+
+    def _keep(self, key, pic):
+        """Zapamiętuje obrazek pod nazwą key albo podmienia treść już zapamiętanego."""
+        if key in self.images:
+            self.images[key].configure(data=pic.data())
+        else:
+            self.images[key] = pic.photo(self.root)
+        return self.images[key]
 
     # ---------- czcionki ----------
     def _fonts(self):
@@ -2472,21 +2536,30 @@ class Skin(object):
         self.f_head = font(13, True)
         self.f_big = font(15, True)
         self.f_hero = font(22 if self.dense else 27, True)
+        self.f_link = font(9)
+        self.f_link.configure(underline=True)
 
     # ---------- obrazki ----------
-    def icon(self, name, size=16, color=None, bg=None):
-        """Ikona o boku size (przed powiększeniem) w podanym kolorze."""
-        color = color or COL_MAIN
+    def icon(self, name, size=16, color="COL_MAIN", bg=None):
+        """Ikona o boku size (przed powiększeniem). Kolor podaje się nazwą stałej, np.
+        "COL_BAD", żeby zmieniał się razem z zestawem, albo wprost: "#FFFFFF"."""
         key = ("icon", name, size, color, bg)
-        if key not in self.images:
-            if self._shapes is None:
-                rd = _ShapeReader(_ICON_SHAPES)
-                self._shapes = dict((n, rd.shape()) for n in _ICON_NAMES)
-            n = self.px(size)
-            pic = Picture(n, n, bg)
-            pic.fill(_move(self._shapes[name], n / 512.0, 0, 0), color)
-            self.images[key] = pic.photo(self.root)
-        return self.images[key]
+        return self.images.get(key) or self._draw_icon(key)
+
+    def _draw_icon(self, key):
+        def tone(color):
+            return globals()[color] if color and color[0] != "#" else color
+        name, size, color, bg = key[1:]
+        n = self.px(size)
+        pic = Picture(n, n, tone(bg))
+        pic.fill(_move(self._icon_shape(name), n / 512.0, 0, 0), tone(color))
+        return self._keep(key, pic)
+
+    def _icon_shape(self, name):
+        if self._shapes is None:
+            rd = _ShapeReader(_ICON_SHAPES)
+            self._shapes = dict((n, rd.shape()) for n in _ICON_NAMES)
+        return self._shapes[name]
 
     def sign(self, text, max_width, color="#FFFFFF"):
         """Nazwa stoiska jako szyld. Długą nazwę zmniejsza, a w ostateczności skraca.
@@ -2509,43 +2582,43 @@ class Skin(object):
         return self.images["sign"]
 
     def valance(self):
-        """Powtarzalny kawałek falbany markizy: zielony i biały pas z cieniem."""
-        key = "valance"
-        if key not in self.images:
-            sw = self.px(28)
-            top, drop = self.px(5 if self.dense else 7), self.px(9 if self.dense else 11)
-            shadow = self.px(4)
+        """Powtarzalny kawałek falbany markizy: kolorowy i biały pas z cieniem."""
+        return self.images.get("valance") or self._draw_valance()
 
-            def flap(x, dy):
-                mid, rx = x + sw / 2.0, sw / 2.0
-                points = [(x, -2.0), (x + sw, -2.0)]
-                n = 28
-                for i in range(n + 1):
-                    a = math.pi * i / n
-                    points.append((mid + rx * math.cos(a), top + dy + drop * math.sin(a)))
-                return points
+    def _draw_valance(self):
+        sw = self.px(28)
+        top, drop = self.px(5 if self.dense else 7), self.px(9 if self.dense else 11)
+        shadow = self.px(4)
 
-            pic = Picture(sw * 2, top + drop + shadow, COL_PAGE)
-            for dy, a in ((0.85, 0.05), (0.6, 0.07), (0.35, 0.09)):
-                for k in (0, 1):
-                    pic.fill(flap(k * sw, dy * shadow), COL_BAND, a)
-            pic.fill(flap(0, 0), COL_STRIPE)
-            pic.fill(flap(sw, 0), "#FFFFFF")
-            edge = max(1.0, 1.5 * self.scale)
-            pic.fill([(0, 0), (sw * 2, 0), (sw * 2, edge), (0, edge)], COL_BAND, 0.35)
-            self.images[key] = pic.photo(self.root)
-        return self.images[key]
+        def flap(x, dy):
+            mid, rx = x + sw / 2.0, sw / 2.0
+            points = [(x, -2.0), (x + sw, -2.0)]
+            n = 28
+            for i in range(n + 1):
+                a = math.pi * i / n
+                points.append((mid + rx * math.cos(a), top + dy + drop * math.sin(a)))
+            return points
+
+        pic = Picture(sw * 2, top + drop + shadow, COL_PAGE)
+        for dy, a in ((0.85, 0.05), (0.6, 0.07), (0.35, 0.09)):
+            for k in (0, 1):
+                pic.fill(flap(k * sw, dy * shadow), COL_BAND, a)
+        pic.fill(flap(0, 0), COL_STRIPE)
+        pic.fill(flap(sw, 0), "#FFFFFF")
+        edge = max(1.0, 1.5 * self.scale)
+        pic.fill([(0, 0), (sw * 2, 0), (sw * 2, edge), (0, edge)], COL_BAND, 0.35)
+        return self._keep("valance", pic)
 
     def tag(self, state, w, h, strip):
         """Cenówka: biała kartka z żółtym paskiem na cenę."""
         key = ("tag", state, w, h, strip)
         if key not in self.images:
             r, t = self.px(5), max(1, self.px(2))
-            paper, band, edge = "#FFFFFF", COL_TAG, "#C3CFC7"
+            paper, band, edge = COL_SHEET, COL_TAG, COL_SHADOW
             if state == "hover":
                 band, edge = COL_TAG_HI, COL_MAIN
             elif state == "press":
-                paper, band, edge = "#F1F6F2", COL_TAG_HI, COL_MAIN
+                paper, band, edge = COL_HOVER, COL_TAG_HI, COL_MAIN
             elif state == "chosen":
                 band, edge = COL_TAG_HI, COL_MAIN
             pic = Picture(w, h, COL_PAGE)
@@ -2566,33 +2639,42 @@ class Skin(object):
         for key in [k for k in self.images if k[0] == "tag"]:
             del self.images[key]
 
-    def app_icon(self, size):
-        """Ikona okna: mały stragan z pasiastą markizą."""
+    def app_icon(self, size, palette=None):
+        """Ikona okna: mały stragan z pasiastą markizą (w kolorach podanego zestawu)."""
+        colors = palette or globals()
+        main, stripe = colors["COL_BAND"], colors["COL_STRIPE"]
         s = size / 32.0
         pic = Picture(size, size)
 
         def box(x, y, w, h, r=0.0):
             return round_rect(x * s, y * s, w * s, h * s, r * s)
 
-        pic.fill(box(4, 14, 24, 16.5, 2), COL_BAND)
-        pic.fill(box(6.5, 16, 19, 8), "#F4F8F5")
+        pic.fill(box(4, 14, 24, 16.5, 2), main)
+        pic.fill(box(6.5, 16, 19, 8), colors["COL_ZEBRA"])
         pic.fill(box(2.5, 23, 27, 3.4, 1), COL_TAG_HI)
         for i in range(5):
             x, w = 1 + 6 * i, 6.0
-            color = COL_STRIPE if i % 2 == 0 else "#FFFFFF"
+            color = stripe if i % 2 == 0 else "#FFFFFF"
             points = [(x * s, 2.5 * s), ((x + w) * s, 2.5 * s)]
             for j in range(17):
                 a = math.pi * j / 16
                 points.append(((x + w / 2 + w / 2 * math.cos(a)) * s,
                                (12.5 + 3.6 * math.sin(a)) * s))
-            pic.fill(points, COL_BAND if i % 2 else mix(COL_STRIPE, COL_BAND, 0.5))
+            pic.fill(points, main if i % 2 else mix(stripe, main, 0.5))
             inner = [(px, py - (0.9 * s if py > 12 * s else 0)) for px, py in points]
             pic.fill(inner, color)
-        pic.fill(box(1, 1.5, 30, 3, 1.4), COL_BAND)
+        pic.fill(box(1, 1.5, 30, 3, 1.4), main)
         return pic
 
+    def color_sample(self, name, size):
+        """Mały stragan w kolorach zestawu name (do wyboru w Ustawieniach)."""
+        key = "sample/%s/%d" % (name, size)
+        if key not in self.images:
+            self._keep(key, self.app_icon(self.px(size), PALETTES[name]))
+        return self.images[key]
+
     def _box(self, name, fill, border=None, r=7, line=1, core=(96, 14), corners=None,
-             open_end=False, bg=COL_PAGE):
+             open_end=False, bg=None):
         """Rozciągliwe tło: rogi zostają bez zmian, środek (core) się powiela.
         Obrazek nie jest przezroczysty, w rogach ma kolor podłoża bg: takie obrazki Windows
         rysuje wielokrotnie szybciej. Duży środek to z kolei mniej powtórzeń.
@@ -2601,7 +2683,7 @@ class Skin(object):
         t = max(1, self.px(line)) if border else 0
         edge = int(math.ceil(max(rad, t))) + 1
         w, h = 2 * edge + self.px(core[0]), 2 * edge + self.px(core[1])
-        pic = Picture(w, h, bg)
+        pic = Picture(w, h, bg or COL_PAGE)
 
         def shape(inset):
             k = max(rad - inset, 0.0)
@@ -2613,8 +2695,13 @@ class Skin(object):
             pic.fill(shape(0), border)
         if fill:
             pic.fill(shape(t), fill)
-        self.images[name] = pic.photo(self.root)
-        return self.images[name], edge
+        return self._keep(name, pic), edge
+
+    def _create(self, name, *args, **kw):
+        """Tworzy element ttk, jeśli jeszcze go nie ma."""
+        if name not in self._elements:
+            self._elements.add(name)
+            self.style.element_create(name, "image", *args, **kw)
 
     def _element(self, name, states, **kw):
         """Tworzy element ttk z obrazków: states = [(stan, wypełnienie, ramka, grubość)]."""
@@ -2624,21 +2711,21 @@ class Skin(object):
             images.append((state, img, edge))
         specs = [tuple(state.split()) + (img,) for state, img, _ in images[:-1]]
         edge = max(e for _, _, e in images)
-        self.style.element_create(name, "image", images[-1][1], *specs, border=edge, padding=0,
-                                  width=2 * edge, height=2 * edge, sticky="nsew")
+        self._create(name, images[-1][1], *specs, border=edge, padding=0, width=2 * edge,
+                     height=2 * edge, sticky="nsew")
 
     # ---------- style ----------
     def _styles(self):
         st = self.style = ttk.Style(self.root)
         st.theme_use("clam")      # jedyny motyw, w którym Windows pozwala zmienić wszystkie kolory
         px = self.px
-        hover, press = "#F0F6F2", "#DDEAE2"
+        hover, press = COL_HOVER, COL_PRESS
         st.configure(".", background=COL_PAGE, foreground=COL_TEXT, font=self.f_normal,
                      bordercolor=COL_LINE, lightcolor=COL_SHEET, darkcolor=COL_SHEET,
                      troughcolor=COL_PAGE, focuscolor=COL_MAIN, insertcolor=COL_TEXT,
                      selectbackground=COL_MAIN, selectforeground="#FFFFFF")
 
-        # powierzchnie: strona, biała kartka ("S."), zielona tablica ("B.")
+        # powierzchnie: strona, biała kartka ("S."), tablica z utargiem ("B.")
         self._element("Sheet.bg", [("", COL_SHEET, COL_LINE, 1)], r=10, core=(240, 200))
         self._element("Board.bg", [("", COL_BAND, None, 0)], r=10, core=(240, 60))
         st.layout("Sheet.TFrame", [("Sheet.bg", {"sticky": "nsew"})])
@@ -2652,9 +2739,11 @@ class Skin(object):
         st.configure("Small.TLabel", foreground=COL_MUTED, font=self.f_small)
         st.configure("Bold.TLabel", font=self.f_bold)
         st.configure("Head.TLabel", font=self.f_head, space=px(8))
+        st.configure("Hidden.TLabel", foreground=COL_PAGE, font=self.f_small)
         for name in ("TLabel", "Muted.TLabel", "Small.TLabel", "Bold.TLabel", "Head.TLabel"):
             st.configure("S." + name, background=COL_SHEET)
-        st.configure("B.TLabel", background=COL_BAND, foreground="#CFE4D9", font=self.f_nav)
+        st.configure("S.Hidden.TLabel", background=COL_SHEET, foreground=COL_SHEET)
+        st.configure("B.TLabel", background=COL_BAND, foreground=COL_ON_BAND, font=self.f_nav)
         st.configure("B.Count.TLabel", background=COL_BAND, foreground="#FFFFFF",
                      font=self.f_mid_b)
         st.configure("B.Hero.TLabel", background=COL_BAND, foreground=COL_TAG,
@@ -2693,8 +2782,6 @@ class Skin(object):
         for name in ("S.Main.TButton", "Icon.TButton", "S.Icon.TButton"):
             st.map(name, foreground=[], background=[])
 
-        self.f_link = self.f_small.copy()
-        self.f_link.configure(underline=True)
         st.layout("Link.TButton", [("Button.padding", {"sticky": "nsew", "children": [
             ("Button.label", {"sticky": "nsew"})]})])
         st.configure("Link.TButton", background=COL_PAGE, foreground=COL_MAIN, relief="flat",
@@ -2739,6 +2826,15 @@ class Skin(object):
             st.map(name, background=[], relief=[],
                    foreground=[("selected", "#FFFFFF"), ("", COL_TEXT)])
 
+        # kafelki z kolorami w Ustawieniach
+        self._element("Color.bg", [
+            ("selected", COL_SELECT, COL_MAIN, 2), ("pressed", press, COL_MAIN, 1),
+            ("active", hover, COL_MAIN, 1), ("focus", COL_SHEET, COL_MAIN, 1),
+            ("", COL_SHEET, COL_FIELD, 1)], bg=COL_SHEET)
+        toolbutton("Color.Toolbutton", "Color.bg", background=COL_SHEET, foreground=COL_TEXT,
+                   space=px(7), padding=(px(8), px(4 if self.dense else 7)))
+        st.map("Color.Toolbutton", background=[], relief=[], foreground=[])
+
         # pola do wpisywania
         for name, element, surface in (("TEntry", "Field.bg", COL_SHEET),
                                        ("Page.TEntry", "Page.Field.bg", COL_PAGE)):
@@ -2748,8 +2844,8 @@ class Skin(object):
             st.layout(name, [(element, {"sticky": "nsew", "children": [
                 ("Entry.padding", {"sticky": "nsew", "children": [
                     ("Entry.textarea", {"sticky": "nsew"})]})]})])
-        st.element_create("Field.arrow", "image", self.icon("down", 12, COL_TEXT2, COL_SHEET),
-                          padding=0, sticky="", width=px(26))
+        self._create("Field.arrow", self.icon("down", 12, "COL_TEXT2", "COL_SHEET"),
+                     padding=0, sticky="", width=px(26))
         st.layout("TCombobox", [("Field.bg", {"sticky": "nsew", "children": [
             ("Field.arrow", {"side": "right", "sticky": "ns"}),
             ("Combobox.padding", {"expand": "1", "sticky": "nsew", "children": [
@@ -2777,19 +2873,17 @@ class Skin(object):
             if state.startswith("on"):
                 fill = COL_MAIN if state == "on" else mix(COL_MAIN, COL_BAND, 0.5)
                 pic.fill(round_rect(0, 0, n, n, px(4)), fill)
-                if self._shapes is None:
-                    self.icon("check")
                 k = n * 0.72
-                pic.fill(_move(self._shapes["check"], k / 512.0, (n - k) / 2.0, (n - k) / 2.0),
-                         "#FFFFFF")
+                pic.fill(_move(self._icon_shape("check"), k / 512.0, (n - k) / 2.0,
+                               (n - k) / 2.0), "#FFFFFF")
             else:
                 pic.fill(round_rect(0, 0, n, n, px(4)),
                          COL_FIELD if state == "off" else COL_MAIN)
                 pic.fill(round_rect(t, t, n - 2 * t, n - 2 * t, px(4) - t), COL_SHEET)
-            marks[state] = self.images["check/" + state] = pic.photo(self.root)
-        st.element_create("Check.mark", "image", marks["off"],
-                          ("selected", "active", marks["on_hover"]), ("selected", marks["on"]),
-                          ("active", marks["off_hover"]), width=n + px(8), sticky="w", padding=0)
+            marks[state] = self._keep("check/" + state, pic)
+        self._create("Check.mark", marks["off"], ("selected", "active", marks["on_hover"]),
+                     ("selected", marks["on"]), ("active", marks["off_hover"]), width=n + px(8),
+                     sticky="w", padding=0)
         st.layout("S.TCheckbutton", [("Checkbutton.padding", {"sticky": "nsew", "children": [
             ("Check.mark", {"side": "left", "sticky": ""}),
             ("Checkbutton.label", {"side": "left", "sticky": "nsew"})]})])
@@ -2840,8 +2934,7 @@ class Skin(object):
             open_end=True)
         img, edge = self._box("Tables.client", COL_SHEET, COL_LINE, r=10, core=(240, 200),
                               corners=(0, 1, 1, 1))
-        st.element_create("Tables.client", "image", img, border=edge, padding=px(5),
-                          sticky="nsew")
+        self._create("Tables.client", img, border=edge, padding=px(5), sticky="nsew")
         st.layout("Tables.TNotebook", [("Tables.client", {"sticky": "nsew"})])
         st.layout("Tables.TNotebook.Tab", [("Tables.tab", {"sticky": "nsew", "children": [
             ("Notebook.padding", {"sticky": "nsew", "children": [
@@ -2925,6 +3018,8 @@ class App(object):
         self._tag_looks = {}        # numer cenówki: jej obecny wygląd
         self._new_sale_id = None    # dopiero co dodana sprzedaż (podświetlana na liście)
 
+        self.color = use_palette(db.get_setting("color", ""))
+
         root.title(APP_NAME)
         try:
             self.scale = max(1.0, float(root.winfo_fpixels("1i")) / 96.0)
@@ -2992,6 +3087,29 @@ class App(object):
             setattr(self, name, getattr(self.skin, name))
         self.family = self.skin.family
 
+    def set_color(self, name):
+        """Zmienia kolory całego programu od razu. To, co jest wpisane w polach, zostaje."""
+        self.color = use_palette(name)
+        self.db.set_setting("color", self.color)
+        self.v_color.set(self.color)
+        self.skin.recolor()
+        for w in (self.header, self.nav, self.lbl_sign):
+            w.configure(bg=COL_BAND)
+        for w in (self.root, self.valance, self.quick_canvas, self.tag_view):
+            w.configure(bg=COL_PAGE)
+        for tree in (self.tree_sales, self.tree_prod):
+            self._color_rows(tree)
+        for box in (self.cb_product, self.cb_unit, self.cb_punit):
+            self.root.tk.call("destroy", "%s.popdown" % box)    # listę Tk zbuduje od nowa
+        self._set_window_icon()
+        self._sign_shown = None
+        self.refresh_sign()
+        self._layout_tags()
+        self._draw_tag_view()
+        if self.nb.select() == str(self.tab_rep):       # inaczej odświeży się po wejściu
+            self.refresh_report()
+        self.set_status("Kolor programu: %s" % dict(COLOR_CHOICES)[self.color].lower())
+
     def _gap(self, tiny, small, normal):
         """Odstęp zależny od wielkości ekranu (najmniejszy, mały, zwykły)."""
         return self.skin.px(tiny if self.tiny else small if self.dense else normal)
@@ -3019,7 +3137,7 @@ class App(object):
             ttk.Radiobutton(self.nav, text=text, value=i, variable=self.v_nav,
                             style="Nav.Toolbutton", compound="left", cursor="hand2",
                             image=(self.skin.icon(icon, 18, "#FFFFFF"),
-                                   "selected", self.skin.icon(icon, 18, COL_MAIN)),
+                                   "selected", self.skin.icon(icon, 18)),
                             command=lambda n=i: self.nb.select(n)).pack(side="left",
                                                                        padx=(px(4), 0))
         self.lbl_sign = tk.Label(self.header, bg=COL_BAND, fg="#FFFFFF", bd=0, padx=0, pady=0,
@@ -3167,7 +3285,7 @@ class App(object):
                                   image=self.skin.icon("plus", 16, "#FFFFFF"), compound="left",
                                   command=self.save_sale)
         self.btn_cancel = ttk.Button(f, text="Anuluj poprawianie", style="S.Quiet.TButton",
-                                     image=self.skin.icon("x", 14, COL_TEXT2), compound="left",
+                                     image=self.skin.icon("x", 14, "COL_TEXT2"), compound="left",
                                      command=self.reset_sale_form)
         self.lbl_hint = ttk.Label(f, text="Wybierz produkt, wpisz ilość i naciśnij Enter. "
                                           "Wartość liczy się sama – można ją zmienić, np. przy "
@@ -3231,11 +3349,10 @@ class App(object):
             ("time", "Godz.", 58, "center", False), ("product", "Produkt", 150, "w", True),
             ("qty", "Ilość", 92, "e", False), ("price", "Cena", 92, "e", False),
             ("value", "Wartość", 108, "e", False)))
-        self.tree_sales.tag_configure("new", background=COL_NEW)
         self.tree_sales.bind("<Double-1>", lambda e: self.edit_selected_sale())
         self.tree_sales.bind("<Delete>", lambda e: self.delete_selected_sale())
         self.lbl_empty = ttk.Label(self.tree_sales, style="S.Muted.TLabel", justify="center",
-                                   image=self.skin.icon("sale", 40, COL_FIELD), compound="top",
+                                   image=self.skin.icon("sale", 40, "COL_FIELD"), compound="top",
                                    text="Tego dnia nie ma jeszcze sprzedaży.\n"
                                         "Wpisz ją w polach po lewej.")
 
@@ -3246,7 +3363,7 @@ class App(object):
                    image=self.skin.icon("edit"), command=self.edit_selected_sale).pack(
             side="left")
         ttk.Button(foot, text="Usuń" + which, style="S.TButton", compound="left",
-                   image=self.skin.icon("trash", 16, COL_BAD),
+                   image=self.skin.icon("trash", 16, "COL_BAD"),
                    command=self.delete_selected_sale).pack(side="left", padx=px(6))
 
     def _fit_form(self, event):
@@ -3308,18 +3425,26 @@ class App(object):
             else:
                 sb.grid()
         tree.configure(yscrollcommand=show)
-        tree.tag_configure("odd", background=COL_ZEBRA)
+        self._color_rows(tree)
         return tree
+
+    def _color_rows(self, tree):
+        tree.tag_configure("odd", background=COL_ZEBRA)
+        tree.tag_configure("new", background=COL_NEW)       # dopiero co dodana sprzedaż
+        tree.tag_configure("off", foreground=COL_MUTED)     # produkt ukryty przy sprzedaży
+        tree.tag_configure("total", font=self.f_bold, background=COL_HEAD)
 
     def _wrap_to(self, label, parent, margin):
         """Łamie długi tekst do bieżącej szerokości okienka."""
         parent.bind("<Configure>", lambda e: label.configure(
             wraplength=max(self.skin.px(160), e.width - margin - self.skin.px(4))), add="+")
 
-    def _whole_or_hidden(self, label, bg):
+    def _whole_or_hidden(self, label):
         """Dopisek, na który brakuje miejsca, znika w całości (zamiast pokazywać pół wiersza)."""
+        shown = str(label.cget("style"))
+        hidden = shown.replace("Small", "Hidden")
         label.bind("<Configure>", lambda e: label.configure(
-            foreground=COL_MUTED if e.height >= label.winfo_reqheight() - 2 else bg), add="+")
+            style=shown if e.height >= label.winfo_reqheight() - 2 else hidden), add="+")
 
     def _recalc_value(self, *args):
         q = parse_dec(self.v_qty.get())
@@ -3684,7 +3809,7 @@ class App(object):
                                                 image=self.skin.tag(state, x2 - x, h, strip))
 
     def _choose_tag(self, name):
-        """Zaznacza zieloną ramką cenówkę produktu, który jest teraz w formularzu."""
+        """Zaznacza ramką cenówkę produktu, który jest teraz w formularzu."""
         if name != self._tag_chosen:
             self._tag_chosen = name
             self._paint_tags()
@@ -3796,7 +3921,7 @@ class App(object):
         body.pack(fill="both", expand=True, pady=(gap, 0))
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        self.rep_left = ttk.Frame(body, width=px(330 if self.slim else 356))
+        self.rep_left = ttk.Frame(body, width=px(294 if self.slim else 356))
         self.rep_left.grid(row=0, column=0, sticky="nsew", padx=(0, px(14)))
         self.rep_left.pack_propagate(False)
         right = ttk.Frame(body)
@@ -3876,22 +4001,23 @@ class App(object):
             label.pack(anchor="w")
             value.pack(anchor="w")
 
+        side = px(12 if self.slim else 16)
         sheet = ttk.Frame(L, style="Sheet.TFrame",
-                          padding=(px(16), px(4 if self.dense else 10), px(16),
+                          padding=(side, px(4 if self.dense else 10), side,
                                    px(4 if self.dense else 12)))
         sheet.pack(fill="both", expand=True, pady=(px(6 if self.dense else 12), 0))
-        g = ttk.Frame(sheet, style="S.TFrame")
-        g.pack(fill="x")
-        g.columnconfigure(1, weight=1)
         line = self._gap(0, 1, 4)
-        for i, (label, value) in enumerate(rep.stats):
-            ttk.Label(g, text=label, style="S.Muted.TLabel",
-                      wraplength=px(150 if self.slim else 168)).grid(
-                row=i, column=0, sticky="nw", pady=line)
-            ttk.Label(g, text=value, style="S.Bold.TLabel",
-                      wraplength=px(144 if self.slim else 152),
-                      justify="right").grid(row=i, column=1, sticky="ne", padx=(px(8), 0),
-                                            pady=line)
+        room = px(262 if self.slim else 316)
+        for label, value in rep.stats:
+            # opis bierze tyle miejsca, ile potrzebuje, a wartość resztę (co najmniej połowę)
+            value_w = min(self.f_bold.measure(value) + px(2), room // 2)
+            label_w = min(self.f_normal.measure(label) + px(2), room - value_w)
+            row = ttk.Frame(sheet, style="S.TFrame")
+            row.pack(fill="x", pady=line)
+            ttk.Label(row, text=label, style="S.Muted.TLabel", wraplength=label_w).pack(
+                side="left", anchor="n")
+            ttk.Label(row, text=value, style="S.Bold.TLabel", wraplength=room - label_w,
+                      justify="right").pack(side="right", anchor="n")
 
         if rep.comparisons:
             ttk.Frame(sheet, style="Line.TFrame", height=max(1, px(1))).pack(
@@ -3901,7 +4027,7 @@ class App(object):
             head.pack(anchor="w")
             for label, prev, cur in rep.comparisons:
                 ttk.Label(sheet, text=label, style="S.Muted.TLabel",
-                          wraplength=px(296 if self.slim else 320)).pack(
+                          wraplength=px(266 if self.slim else 320)).pack(
                     anchor="w", pady=(self._gap(0, 2, 7), 0))
                 row = ttk.Frame(sheet, style="S.TFrame")
                 row.pack(fill="x")
@@ -3911,9 +4037,9 @@ class App(object):
                     continue
                 direction, pct_s, diff_s = change_parts(prev, cur)
                 if direction != "same":
-                    icon, col = {"up": ("tri_up", COL_GOOD),
-                                 "down": ("tri_down", COL_BAD)}[direction]
-                    ttk.Label(row, image=self.skin.icon(icon, 16, col),
+                    icon, color = {"up": ("tri_up", "COL_GOOD"),
+                                   "down": ("tri_down", "COL_BAD")}[direction]
+                    ttk.Label(row, image=self.skin.icon(icon, 16, color),
                               style="S.TLabel").pack(side="left")
                 ttk.Label(row, text="%s  (%s)" % (pct_s, diff_s), style="S.Bold.TLabel").pack(
                     side="left", padx=(px(3), 0))
@@ -3922,9 +4048,9 @@ class App(object):
             if rep.partial_note:
                 Hint(head, rep.partial_note)
                 note = ttk.Label(sheet, text=rep.partial_note, style="S.Small.TLabel",
-                                 wraplength=px(296 if self.slim else 320), justify="left")
+                                 wraplength=px(266 if self.slim else 320), justify="left")
                 note.pack(anchor="w", pady=(px(1 if self.dense else 10), 0))
-                self._whole_or_hidden(note, COL_SHEET)
+                self._whole_or_hidden(note)
 
     def draw_chart(self):
         c = self.chart
@@ -3956,7 +4082,6 @@ class App(object):
             tv = self._table(fr, [(cid, name, weight * 8, align, align == "w")
                                   for cid, (name, weight, align) in zip(ids, tb["columns"])],
                              height=4)
-            tv.tag_configure("total", font=self.f_bold, background=COL_HEAD)
             if not tb["rows"]:
                 tv.insert("", "end", values=["", "Brak danych"] + [""] * (len(ids) - 2))
             for i, values in enumerate(tb["rows"]):
@@ -4080,7 +4205,6 @@ class App(object):
             ("name", "Nazwa", 260, "w", True), ("price", "Cena", 100, "e", False),
             ("unit", "Jednostka", 100, "center", False),
             ("active", "Przy sprzedaży", 124, "center", False)))
-        self.tree_prod.tag_configure("off", foreground=COL_MUTED)
         self.tree_prod.bind("<<TreeviewSelect>>", self._on_product_select)
 
         side = ttk.Frame(t, width=px(320))
@@ -4107,8 +4231,9 @@ class App(object):
             row=3, column=1, sticky="w", padx=(px(8), 0), pady=(gap, px(2)))
         ttk.Entry(form, textvariable=self.pv_price, width=8, font=self.f_mid,
                   justify="right").grid(row=4, column=0, sticky="ew")
-        ttk.Combobox(form, textvariable=self.pv_unit, values=UNITS, width=8,
-                     font=self.f_mid).grid(row=4, column=1, sticky="ew", padx=(px(8), 0))
+        self.cb_punit = ttk.Combobox(form, textvariable=self.pv_unit, values=UNITS, width=8,
+                                     font=self.f_mid)
+        self.cb_punit.grid(row=4, column=1, sticky="ew", padx=(px(8), 0))
         ttk.Checkbutton(form, text="Pokazuj przy sprzedaży", variable=self.pv_active,
                         style="S.TCheckbutton").grid(row=5, column=0, columnspan=2, sticky="w",
                                                      pady=(gap + px(3), 0))
@@ -4126,13 +4251,13 @@ class App(object):
                    image=self.skin.icon("plus"), command=self.new_product_form).grid(
             row=8, column=0, sticky="ew", pady=(px(8), 0))
         ttk.Button(form, text="Usuń", style="S.TButton", compound="left",
-                   image=self.skin.icon("trash", 16, COL_BAD), command=self.delete_product).grid(
+                   image=self.skin.icon("trash", 16, "COL_BAD"), command=self.delete_product).grid(
             row=8, column=1, sticky="ew", padx=(px(8), 0), pady=(px(8), 0))
         note = ttk.Label(side, style="Small.TLabel", justify="left", wraplength=px(300),
                          text="Nowe produkty dopisują się tu same przy sprzedaży. "
                               "Usunięcie produktu nie zmienia raportów.")
         note.pack(fill="x", padx=px(4), pady=(px(3 if self.dense else 10), 0))
-        self._whole_or_hidden(note, COL_PAGE)
+        self._whole_or_hidden(note)
         self._wrap_to(note, side, px(10))
 
     def _draw_tag_view(self, *args):
@@ -4258,13 +4383,15 @@ class App(object):
             sheets.append(sheet)
         left, right = sheets
 
-        def section(parent, icon, title, first=False):
+        def section(parent, icon, title, first=False, note=""):
             if not first:
                 ttk.Frame(parent, style="Line.TFrame", height=max(1, px(1))).pack(
                     fill="x", pady=self._gap(5, 7, 16))
-            ttk.Label(parent, text=title, style="S.Head.TLabel", compound="left",
-                      image=self.skin.icon(icon, 20)).pack(
-                anchor="w", pady=(0, self._gap(2, 3, 6)))
+            row = ttk.Frame(parent, style="S.TFrame")
+            row.pack(fill="x", pady=(0, self._gap(2, 3, 6)))
+            ttk.Label(row, text=title, style="S.Head.TLabel", compound="left",
+                      image=self.skin.icon(icon, 20)).pack(side="left")
+            ttk.Label(row, text=note, style="S.Muted.TLabel").pack(side="right")
 
         def text(parent, value, style="S.Muted.TLabel"):
             lab = ttk.Label(parent, text=value, style=style, justify="left", wraplength=px(320))
@@ -4294,35 +4421,50 @@ class App(object):
                    image=self.skin.icon("check"), command=self.save_settings).pack(
             side="left", fill="y", padx=(px(8), 0))
 
-        section(left, "data", "Dane i kopie zapasowe")
-        text(left, "Dane programu są zapisane w folderze:").pack_configure(pady=0)
-        text(left, self.data_dir, "S.Bold.TLabel")
-        text(left, "Przy każdym uruchomieniu program sam robi kopię danych w podfolderze „Kopie” "
-                   "(zostają kopie z ostatnich %d dni). Warto co jakiś czas skopiować cały folder "
-                   "„Dane” na pendrive." % KEEP_BACKUPS)
-        buttons(left, ("Otwórz folder z danymi", "folder", self.open_data_dir))
-        buttons(left, ("Zrób kopię zapasową…", "copy", self.manual_backup),
+        section(left, "palette", "Kolor programu")
+        row = ttk.Frame(left, style="S.TFrame")
+        row.pack(fill="x")
+        self.v_color = tk.StringVar(value=self.color)
+        for c, (name, label) in enumerate(COLOR_CHOICES):
+            row.columnconfigure(c, weight=1, uniform="color")
+            size = 16 if self.slim else 22 if self.dense else 28
+            ttk.Radiobutton(row, text=label, value=name, variable=self.v_color, cursor="hand2",
+                            style="Color.Toolbutton", compound="left",
+                            image=self.skin.color_sample(name, size),
+                            command=lambda n=name: self.set_color(n)).grid(
+                row=0, column=c, sticky="ew", padx=(px(4 if self.slim else 8) if c else 0, 0))
+
+        section(left, "phone", "Sprzedaż z telefonu")
+        if self.dense:
+            text(left, "W telefonie wybierz: Więcej → „Przenieś na komputer”, wyślij sobie plik "
+                       "i wczytaj go tutaj. Ten sam plik można wczytać wiele razy.")
+        else:
+            text(left, "W aplikacji Stoisko na telefonie wybierz: Więcej → „Przenieś na komputer” "
+                       "i wyślij sobie plik (e-mailem, przez Dysk Google albo kablem). Potem "
+                       "wczytaj go tutaj. Każda sprzedaż zostanie dodana tylko raz – ten sam plik "
+                       "można wczytać wiele razy. Poprawki i usunięcia z telefonu też się "
+                       "przeniosą.")
+        buttons(left, ("Importuj sprzedaż z telefonu…", "download", self.import_from_phone))
+
+        section(right, "data", "Dane i kopie zapasowe", first=True)
+        if self.dense:
+            text(right, "Folder: " + self.data_dir, "S.Bold.TLabel")
+        else:
+            text(right, "Dane programu są zapisane w folderze:").pack_configure(pady=0)
+            text(right, self.data_dir, "S.Bold.TLabel")
+        text(right, "Przy każdym uruchomieniu program sam robi kopię danych w podfolderze „Kopie” "
+                    "(zostają kopie z ostatnich %d dni). Warto co jakiś czas skopiować cały folder "
+                    "„Dane” na pendrive." % KEEP_BACKUPS)
+        buttons(right, ("Otwórz folder z danymi", "folder", self.open_data_dir))
+        buttons(right, ("Zrób kopię zapasową…", "copy", self.manual_backup),
                 ("Przywróć dane z kopii…", "restore", self.restore_backup))
 
-        section(right, "phone", "Sprzedaż z telefonu", first=True)
-        if self.tiny:
-            text(right, "W telefonie wybierz: Więcej → „Przenieś na komputer”, wyślij sobie plik "
-                        "i wczytaj go tutaj. Ten sam plik można wczytać wiele razy.")
-        else:
-            text(right, "W aplikacji Stoisko na telefonie wybierz: Więcej → „Przenieś na "
-                        "komputer” i wyślij sobie plik (e-mailem, przez Dysk Google albo kablem). "
-                        "Potem wczytaj go tutaj. Każda sprzedaż zostanie dodana tylko raz – ten "
-                        "sam plik można wczytać wiele razy. Poprawki i usunięcia z telefonu też "
-                        "się przeniosą.")
-        buttons(right, ("Importuj sprzedaż z telefonu…", "download", self.import_from_phone))
-
-        section(right, "refresh", "Aktualizacje programu")
-        text(right, "Zainstalowana wersja: %s" % VERSION, "S.Bold.TLabel")
+        section(right, "refresh", "Aktualizacje programu", note="Masz wersję %s" % VERSION)
         self.v_auto_update = tk.BooleanVar(value=self.db.get_setting("auto_update", "1") == "1")
         ttk.Checkbutton(right, text="Sprawdzaj nowe wersje przy uruchomieniu programu",
                         variable=self.v_auto_update, style="S.TCheckbutton",
                         command=self._save_auto_update).pack(anchor="w", pady=(0, px(6)))
-        if not self.tiny:
+        if not (self.tiny or self.slim):
             text(right, "Nowa wersja instaluje się po potwierdzeniu, a zapisane dane zostają bez "
                         "zmian. Poprzednia wersja programu trafia do folderu „Kopie”.")
         buttons(right, ("Sprawdź aktualizacje", "refresh", self.check_updates))
@@ -4626,6 +4768,7 @@ class App(object):
         except (OSError, sqlite3.Error) as e:
             messagebox.showerror(APP_NAME, "Nie udało się przywrócić danych:\n%s" % (e,))
             return
+        self.db.set_setting("color", self.color)        # kopia zmienia dane, a nie wygląd
         self.v_stall.set(self.stall_name())
         self.refresh_sign()
         self.reset_sale_form()

@@ -8,7 +8,7 @@ z wcześniejszymi okresami i wykres. Każdy raport można zapisać
 do PDF lub Worda, wydrukować albo przenieść do Excela.
 
 Zakładki programu (Sprzedaż, Raporty, Produkty, Ustawienia) są
-na zielonej markizie u góry, po prawej stronie.
+na markizie u góry, po prawej stronie.
 
 
 1. INSTALACJA (jednorazowo)
@@ -39,7 +39,7 @@ Jeśli to nie działa, uruchom "Uruchom.bat".
 --------------------------------------------------------------
 - Kliknij cenówkę produktu w "Szybkim wyborze" albo wpisz nazwę
   w polu "Produkt" – cena wpisze się sama. Wybrana cenówka dostaje
-  zieloną ramkę.
+  ramkę.
 - Gdy produktów jest dużo, cenówki przewija się kółkiem myszy
   (kursor nad cenówkami) albo suwakiem z prawej.
 - Wpisz ilość (np. 2 albo 1,5) i naciśnij Enter – sprzedaż jest zapisana
@@ -54,7 +54,7 @@ Jeśli to nie działa, uruchom "Uruchom.bat".
   albo wpisz ją (np. 12.11.2026) i dodaj sprzedaż normalnie.
   Przycisk "Dziś" jest wtedy żółty – kliknij go, żeby wrócić
   do dzisiejszego dnia.
-- Utarg dnia i liczba sprzedaży są na zielonej tablicy nad listą.
+- Utarg dnia i liczba sprzedaży są na dużej tablicy nad listą.
 
 
 4. RAPORTY
@@ -97,6 +97,9 @@ Lista produktów z ceną i jednostką (szt., kg, pęczek itp.).
 6. USTAWIENIA, DANE I KOPIE ZAPASOWE
 --------------------------------------------------------------
 - Wpisz nazwę stoiska – widać ją na markizie u góry i na raportach.
+- "Kolor programu": zielony, granatowy albo buraczkowy. Kliknij
+  wybrany – program zmienia się od razu (także wykresy w raportach
+  PDF i Word) i pamięta wybór.
 - Wszystkie dane są w folderze "Dane" obok programu
   (plik sprzedaz.db).
 - Przy każdym uruchomieniu program sam robi kopię danych

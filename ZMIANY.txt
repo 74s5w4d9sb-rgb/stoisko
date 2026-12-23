@@ -1,7 +1,8 @@
 1.7 (23.12.2026)
-- Nowy wygląd programu: zielona markiza z nazwą stoiska u góry, większe kwoty i wyraźniejsze pola.
-- „Szybki wybór produktu” wygląda teraz jak cenówki. Wybrany produkt ma zieloną ramkę.
-- Utarg dnia jest na zielonej tablicy nad listą sprzedaży. Nowo dodana sprzedaż na chwilę świeci na żółto.
+- Nowy wygląd programu: markiza z nazwą stoiska u góry, większe kwoty i wyraźniejsze pola.
+- Kolor do wyboru: zielony, granatowy albo buraczkowy (Ustawienia → Kolor programu). Zmienia się od razu, także na wykresach w raportach.
+- „Szybki wybór produktu” wygląda teraz jak cenówki. Wybrany produkt ma ramkę.
+- Utarg dnia jest na dużej tablicy nad listą sprzedaży. Nowo dodana sprzedaż na chwilę świeci na żółto.
 - Gdy wybrany jest inny dzień niż dzisiejszy, przycisk „Dziś” jest żółty.
 - Raporty: przyciski PDF, Word, Excel i Drukuj są w prawym górnym rogu i mieszczą się także na małym ekranie.
 - Zapisane dane i sposób liczenia zostają bez zmian.

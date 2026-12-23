@@ -17,8 +17,9 @@ wykresy, PDF, druk, import z aplikacji na telefon.
 ## Wygląd
 
 Markizę, szyld, cenówki, przyciski i ikony rysuje sam program (klasy `Picture` i `Skin`
-w `stoisko.pyw`), więc nie ma osobnych plików z obrazkami. Kolory to stałe `COL_…` na początku
-pliku. Ikonę pliku exe (`stoisko.ico`) tworzy `python narzedzia/ikona.py`.
+w `stoisko.pyw`), więc nie ma osobnych plików z obrazkami. Kolory to stałe `COL_…`, a zestawy
+do wyboru w Ustawieniach są w `PALETTES` (na początku pliku). Ikonę pliku exe (`stoisko.ico`)
+tworzy `python narzedzia/ikona.py`.
 Litery szyldu pochodzą z kroju Berkshire Swash (SIL OFL 1.1), ikony z Phosphor Icons (MIT);
 pełne licencje: Ustawienia → Pokaż licencje.
 
