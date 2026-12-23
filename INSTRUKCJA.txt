@@ -1,12 +1,14 @@
 ﻿STOISKO – SPRZEDAŻ I RAPORTY
-Instrukcja obsługi (wersja 1.6)
+Instrukcja obsługi (wersja 1.7)
 ==============================================================
 
 Program zapisuje każdą sprzedaż ze stoiska i robi z nich raporty:
 dzienny, miesięczny i roczny. Raporty pokazują utarg, porównanie
-z wcześniejszymi okresami i wykres. Każdy
-raport można zapisać do PDF lub Worda, wydrukować albo przenieść
-do Excela.
+z wcześniejszymi okresami i wykres. Każdy raport można zapisać
+do PDF lub Worda, wydrukować albo przenieść do Excela.
+
+Zakładki programu (Sprzedaż, Raporty, Produkty, Ustawienia) są
+na zielonej markizie u góry, po prawej stronie.
 
 
 1. INSTALACJA (jednorazowo)
@@ -35,26 +37,30 @@ Jeśli to nie działa, uruchom "Uruchom.bat".
 
 3. SPRZEDAŻ – codzienna praca
 --------------------------------------------------------------
-- Kliknij przycisk produktu w "Szybkim wyborze" albo wpisz nazwę
-  w polu "Produkt" – cena wpisze się sama.
-- Gdy produktów jest dużo, przyciski "Szybkiego wyboru" przewija
-  się kółkiem myszy (kursor nad przyciskami) albo suwakiem z prawej.
-- Wpisz ilość (np. 2 albo 1,5) i naciśnij Enter – sprzedaż jest zapisana.
+- Kliknij cenówkę produktu w "Szybkim wyborze" albo wpisz nazwę
+  w polu "Produkt" – cena wpisze się sama. Wybrana cenówka dostaje
+  zieloną ramkę.
+- Gdy produktów jest dużo, cenówki przewija się kółkiem myszy
+  (kursor nad cenówkami) albo suwakiem z prawej.
+- Wpisz ilość (np. 2 albo 1,5) i naciśnij Enter – sprzedaż jest zapisana
+  i na chwilę świeci na liście na żółto.
 - Wartość liczy się sama (ilość x cena). Można ją zmienić ręcznie,
   np. przy rabacie albo zaokrągleniu.
 - Nowy produkt? Wystarczy wpisać jego nazwę i cenę – sam dopisze się
   do listy produktów.
 - Pomyłka? Kliknij sprzedaż na liście po prawej i wybierz
   "Popraw zaznaczoną" albo "Usuń zaznaczoną".
-- Zapomniana sprzedaż z innego dnia: zmień datę strzałkami ◄ ►
+- Zapomniana sprzedaż z innego dnia: zmień datę strzałkami < >
   albo wpisz ją (np. 12.11.2026) i dodaj sprzedaż normalnie.
-- Na dole widać utarg dnia i liczbę sprzedaży.
+  Przycisk "Dziś" jest wtedy żółty – kliknij go, żeby wrócić
+  do dzisiejszego dnia.
+- Utarg dnia i liczba sprzedaży są na zielonej tablicy nad listą.
 
 
 4. RAPORTY
 --------------------------------------------------------------
 - Wybierz rodzaj: Dzienny / Miesięczny / Roczny.
-- Strzałki ◄ ► przechodzą do poprzedniego/następnego okresu,
+- Strzałki < > przechodzą do poprzedniego/następnego okresu,
   "Bieżący" wraca do dzisiaj. Można też wpisać datę.
 - Raport pokazuje:
   * utarg, liczbę sprzedaży, średnią wartość sprzedaży,
@@ -67,18 +73,21 @@ Jeśli to nie działa, uruchom "Uruchom.bat".
     (np. 1–14 listopada z 1–14 października),
   * wykres i tabele: produkty, lista sprzedaży, dzień po dniu,
     miesiąc po miesiącu.
-- "Zapisz PDF" – zapisuje raport do pliku (domyślnie w Dane\Raporty).
-- "Zapisz Word" – zapisuje raport jako dokument Word (.docx), który
+Przyciski w prawym górnym rogu (na małym ekranie widać same ikony,
+a po najechaniu myszą pokazuje się opis):
+- "PDF" – zapisuje raport do pliku (domyślnie w Dane\Raporty).
+- "Word" – zapisuje raport jako dokument Word (.docx), który
   można dalej edytować (także wykres).
-- "Drukuj" – wysyła raport do domyślnej drukarki.
-- "Do Excela (CSV)" – zapisuje sprzedaż z wybranego okresu do pliku,
+- "Excel" – zapisuje sprzedaż z wybranego okresu do pliku (.csv),
   który otworzysz w Excelu.
+- "Drukuj" – wysyła raport do domyślnej drukarki.
 
 
 5. PRODUKTY
 --------------------------------------------------------------
 Lista produktów z ceną i jednostką (szt., kg, pęczek itp.).
-- Kliknij produkt, zmień dane i "Zapisz produkt".
+- Kliknij produkt, zmień dane i "Zapisz produkt". Pod polami od razu
+  widać, jak będzie wyglądać cenówka.
 - Odznacz "Pokazuj przy sprzedaży", żeby ukryć produkt sezonowy.
 - Zmiana nazwy może poprawić też nazwę w historii sprzedaży
   (program o to zapyta).
@@ -87,7 +96,7 @@ Lista produktów z ceną i jednostką (szt., kg, pęczek itp.).
 
 6. USTAWIENIA, DANE I KOPIE ZAPASOWE
 --------------------------------------------------------------
-- Wpisz nazwę stoiska – drukuje się na raportach.
+- Wpisz nazwę stoiska – widać ją na markizie u góry i na raportach.
 - Wszystkie dane są w folderze "Dane" obok programu
   (plik sprzedaz.db).
 - Przy każdym uruchomieniu program sam robi kopię danych
